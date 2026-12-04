@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font:14px system-ui,sans-serif}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<title>Ruby’s Rainbow Rescue</title>
+<link rel="icon" href="../assets/icon-192.png">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* Layout: one screen. A title bar, one line to read, the sky to play in, five beds along the bottom. */
+:root {
+  --page: #FBF6FD;
+  --sky-top: #BFE0F5;
+  --sky-low: #F3EAF7;
+  --cloud: #FFFFFF;
+  --cloud-shade: #D9E4F1;
+  --ink: #2C2A4A;
+  --ink-soft: #5B5878;
+  --line: #2C2A4A;
+  --ruby: #D7263D;
+  --ruby-deep: #8F1D2C;
+  --on-ruby: #FFFFFF;
+  --stone: #F1E6F5;
+  --stone-shade: #CBB6DA;
+  --roof: #C2577F;
+  --wood: #B98A64;
+  --door: #7A4E3C;
+  --linen: #FFF8EE;
+  --panel: #FFFFFF;
+  --glow: #FFE9A8;
+  --wing: #FFFFFF;
+  --skin: #F2C6A0;
+  --night: 0;
+  --font-title: "Fredoka", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-read: "Andika", "Century Gothic", "Verdana", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #151835; --sky-top: #1B2048; --sky-low: #3A2F5F; --cloud: #8C8FB8; --cloud-shade: #6A6D98;
+    --ink: #F4EEFF; --ink-soft: #C9C2E2; --line: #2C2A4A; --ruby: #E8475C; --ruby-deep: #A32438; --on-ruby: #FFFFFF;
+    --stone: #B9A9CC; --stone-shade: #8D7BA6; --roof: #A8507A; --wood: #8E6A52; --door: #5C3B2E;
+    --linen: #D9D2E6; --panel: #262450; --glow: #FFE9A8; --wing: #E8E4FF; --skin: #E8B894; --night: 1;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #151835; --sky-top: #1B2048; --sky-low: #3A2F5F; --cloud: #8C8FB8; --cloud-shade: #6A6D98;
+  --ink: #F4EEFF; --ink-soft: #C9C2E2; --line: #2C2A4A; --ruby: #E8475C; --ruby-deep: #A32438; --on-ruby: #FFFFFF;
+  --stone: #B9A9CC; --stone-shade: #8D7BA6; --roof: #A8507A; --wood: #8E6A52; --door: #5C3B2E;
+  --linen: #D9D2E6; --panel: #262450; --glow: #FFE9A8; --wing: #E8E4FF; --skin: #E8B894; --night: 1;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-read);
+  overflow: hidden;
+}
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.top h1 { flex: 1 1 200px;
+  margin: 0; min-width: 0;
+  font-family: var(--font-title); font-weight: 600;
+  font-size: clamp(1.2rem, 4.4vw, 2rem); line-height: 1.1;
+  color: var(--ruby); text-wrap: balance;
+}
+.top-actions { display: flex; gap: 8px; flex: none; margin-left: auto; }
+.pill {
+  flex: none; min-height: 44px;
+  font: 700 0.95rem var(--font-read);
+  color: var(--ink); background: var(--panel);
+  border: 2px solid var(--stone-shade); border-radius: 999px;
+  padding: 6px 14px; cursor: pointer;
+}
+button:focus-visible, canvas:focus-visible { outline: 3px solid var(--ruby); outline-offset: 2px; }
+.home { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 6px 16px; border-radius: 999px; background: var(--panel); color: var(--ink); border: 2px solid var(--stone-shade); font: 700 1rem var(--font-read); text-decoration: none; }
+.home:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.say {
+  margin: 0; min-height: 1.5em;
+  font-size: clamp(1.25rem, 3.4vw, 2rem); font-weight: 700; line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.stage {
+  position: relative; flex: 1; min-height: 0;
+  border-radius: 20px; overflow: hidden;
+  background: linear-gradient(var(--sky-top), var(--sky-low));
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+.again {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  font: 600 1.4rem var(--font-title);
+  color: var(--on-ruby); background: var(--ruby);
+  border: 0; border-radius: 999px; padding: 12px 28px; cursor: pointer;
+}
+
+.beds { display: flex; justify-content: center; gap: 8px; }
+.bed {
+  flex: 0 1 clamp(56px, 20vh, 150px); min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--panel); border-radius: 14px; padding: 4px 4px 2px;
+}
+.bed canvas { width: 100%; aspect-ratio: 4 / 3; max-width: 100%; display: block; }
+.bed span { font-weight: 700; font-size: clamp(0.8rem, 2.4vw, 1.1rem); line-height: 1.3; }
+</style>
+</head>
+<body>
+
+
+<header class="top">
+  <a class="home" href="../index.html"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11 12 3l9 8M5.5 9.5V20h5v-6h3v6h5V9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Home</a>
+  <h1>Ruby’s Rainbow Rescue</h1>
+  <div class="top-actions">
+    <button id="theme" class="pill" type="button" aria-pressed="false">🌙 Stars</button>
+    <button id="sound" class="pill" type="button" aria-pressed="true">Sound on</button>
+  </div>
+</header>
+
+<p id="say" class="say" aria-live="polite">Tap the sky. Ruby will fly there.</p>
+
+<div class="stage">
+  <canvas id="sky" tabindex="0" aria-label="The sky. Tap, or press the arrow keys, to fly Ruby the fairy."></canvas>
+  <button id="again" class="again" type="button" hidden>Play again</button>
+</div>
+
+<section id="beds" class="beds" aria-label="Beds in the castle"></section>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cv = $('sky'), ctx = cv.getContext('2d');
+  const say = $('say'), again = $('again'), soundBtn = $('sound'), themeBtn = $('theme'), bedsEl = $('beds');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const RAINBOW = ['#E8505B', '#F4A259', '#F6D55C', '#7BC67E', '#5DA9E9', '#9B7EDE'];
+  const PETS = [
+    { name: 'Chip',  kind: 'puppy',  coat: '#D9A66B', x: 0.14, y: 0.24 },
+    { name: 'Posh',  kind: 'kitten', coat: '#A9AEC4', x: 0.42, y: 0.76 },
+    { name: 'Dash',  kind: 'puppy',  coat: '#9B6B4A', x: 0.15, y: 0.70 },
+    { name: 'Fluff', kind: 'kitten', coat: '#F0B37A', x: 0.44, y: 0.18 },
+    { name: 'Chuck', kind: 'puppy',  coat: '#F1E6D6', x: 0.74, y: 0.84 },
+  ];
+  const CASTLE = { x: 0.77, y: 0.47 };
+  const FOUND = [523.25, 659.25], HOME = [392, 523.25, 659.25], FINALE = [392, 493.88, 587.33, 783.99];
+
+  /* ---------- theme ---------- */
+  const C = {};
+  const TOKENS = ['sky-top', 'sky-low', 'cloud', 'cloud-shade', 'ink', 'line', 'ruby', 'ruby-deep', 'stone',
+    'stone-shade', 'roof', 'wood', 'door', 'linen', 'panel', 'glow', 'wing', 'skin', 'night'];
+  function showTheme() {
+    const dark = C.night === '1';
+    themeBtn.textContent = dark ? '☀️ Day' : '🌙 Stars';
+    themeBtn.setAttribute('aria-pressed', String(dark));
+  }
+  themeBtn.addEventListener('click', () => {
+    document.documentElement.dataset.theme = C.night === '1' ? 'light' : 'dark';
+    readTheme();
+  });
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of TOKENS) C[k] = cs.getPropertyValue('--' + k).trim();
+    showTheme();
+    if (pets) drawBeds();
+  }
+
+  /* ---------- sound ---------- */
+  let ac = null, soundOn = true;
+  try { if (localStorage.getItem('rrr-sound') === 'off') soundOn = false; } catch (e) {}
+  function showSound() {
+    soundBtn.textContent = soundOn ? 'Sound on' : 'Sound off';
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+  }
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn; showSound();
+    try { localStorage.setItem('rrr-sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    if (soundOn) chime([523.25]);
+  });
+  function unlockAudio() {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running' && ac.resume) ac.resume().catch(() => {});
+    } catch (e) {}
+  }
+  document.addEventListener('touchend', unlockAudio, true);
+  document.addEventListener('click', unlockAudio, true);
+  function chime(notes) {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running' && ac.resume) ac.resume().catch(() => {});
+      const t0 = ac.currentTime + 0.02;
+      notes.forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain(), at = t0 + i * 0.16;
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(0.06, at + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 1.0);
+        o.connect(g); g.connect(ac.destination);
+        o.start(at); o.stop(at + 1.1);
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- state ---------- */
+  let W = 0, H = 0, s = 60, t = 0, last = 0;
+  const ruby = { x: 0.56, y: 0.5, tx: 0.56, ty: 0.5, face: 1 };
+  let pets = null, trail = [], hearts = [], ceremony = null, done = false, finaleT = 0, touched = false;
+  let goblins = [], puffs = [], skyStars = [], spawnT = 4, goblinSeen = false;
+  const POP = [659.25, 987.77];
+  const stars = Array.from({ length: 40 }, (_, i) => ({ x: (i * 0.618034) % 1, y: ((i * 0.754878) % 1) * 0.9, r: 0.6 + (i % 3) * 0.5 }));
+  const drift = [{ x: 0.1, y: 0.1, w: 1.9, v: 0.006 }, { x: 0.55, y: 0.36, w: 1.4, v: 0.004 }, { x: 0.3, y: 0.92, w: 2.4, v: 0.005 }, { x: 0.9, y: 0.66, w: 1.6, v: 0.003 }];
+
+  const speak = text => { say.textContent = text; };
+  const dist = (ax, ay, bx, by) => Math.hypot((ax - bx) * W, (ay - by) * H);
+
+  function makeSkyStars() {
+    return [
+      { x: 0.28, y: 0.36, by: 0.36, vx: 0.007, ci: 0, phase: 0.4, wait: 0, fade: 1 },
+      { x: 0.54, y: 0.22, by: 0.22, vx: -0.006, ci: 2, phase: 2.3, wait: 0, fade: 1 },
+      { x: 0.56, y: 0.72, by: 0.72, vx: 0.006, ci: 4, phase: 4.1, wait: 0, fade: 1 },
+    ];
+  }
+  function respawnSkyStar(st) {
+    let bx = 0.25, by = 0.3, bestScore = -1;
+    for (let k = 0; k < 12; k++) {
+      const nx = 0.14 + Math.random() * 0.72, ny = 0.15 + Math.random() * 0.48;
+      let minD = Math.min(dist(nx, ny, ruby.x, ruby.y), dist(nx, ny, CASTLE.x, CASTLE.y));
+      for (const o of skyStars) if (o !== st && o.wait <= 0) minD = Math.min(minD, dist(nx, ny, o.x, o.y));
+      if (minD > bestScore) { bestScore = minD; bx = nx; by = ny; }
+    }
+    st.x = bx; st.y = st.by = by;
+    st.vx = (Math.random() < 0.5 ? 1 : -1) * (0.005 + Math.random() * 0.004);
+    st.ci = (st.ci + 1) % 6;
+    st.fade = 0;
+  }
+
+  function reset(homeNames) {
+    homeNames = homeNames || [];
+    pets = PETS.map((p, i) => ({ ...p, i, state: homeNames.includes(p.name) ? 'home' : 'lost', px: p.x, py: p.y, face: 1, treat: true }));
+    trail = []; hearts = []; ceremony = null; done = false; finaleT = 0; touched = false;
+    goblins = []; puffs = []; skyStars = makeSkyStars(); spawnT = 4; goblinSeen = false;
+    ruby.x = ruby.tx = 0.56; ruby.y = ruby.ty = 0.5; ruby.face = 1;
+    again.hidden = true;
+    speak('Tap the sky. Ruby will fly there.');
+    drawBeds();
+    if (pets.every(p => p.state === 'home')) finish(true);
+  }
+
+  function finish(quiet) {
+    done = true; again.hidden = false;
+    goblins.slice().forEach(g => popGoblin(g, true));
+    speak('All the pets are home!');
+    if (reduce || quiet) finaleT = 1;
+    if (!quiet) chime(FINALE);
+  }
+
+  /* ---------- input ---------- */
+  let down = false;
+  function point(e) {
+    const r = cv.getBoundingClientRect();
+    ruby.tx = clamp((e.clientX - r.left) / r.width, 0.04, 0.96);
+    ruby.ty = clamp((e.clientY - r.top) / r.height, 0.1, 0.94);
+  }
+  function firstTouch() {
+    if (touched) return;
+    touched = true;
+    if (!done) speak('Find the lost pets.');
+  }
+  function goblinAt(nx, ny) {
+    let best = null, bd = Math.max(34, s * 0.8);
+    for (const g of goblins) {
+      const d = dist(nx, ny, g.x, g.y);
+      if (d < bd) { bd = d; best = g; }
+    }
+    return best;
+  }
+  function popGoblin(g, quiet) {
+    const i = goblins.indexOf(g);
+    if (i < 0) return;
+    goblins.splice(i, 1);
+    puffs.push({ x: g.x, y: g.y, life: 0.6 });
+    if (g.loot) { g.loot.treat = true; drawBeds(); }
+    if (!quiet) {
+      chime(POP);
+      if (!ceremony) speak(g.loot ? 'Pop! The treat is back.' : 'Pop! The goblin is gone.');
+    }
+  }
+  cv.addEventListener('pointerdown', e => {
+    const box = cv.getBoundingClientRect();
+    const hit = goblinAt((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+    if (hit) { popGoblin(hit); return; }
+    down = true;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    point(e); firstTouch();
+  });
+  cv.addEventListener('pointermove', e => { if (down) point(e); });
+  cv.addEventListener('pointerup', () => { down = false; });
+  cv.addEventListener('pointercancel', () => { down = false; });
+  cv.addEventListener('keydown', e => {
+    if ((e.key === ' ' || e.key === 'Enter') && goblins.length) {
+      e.preventDefault();
+      let near = goblins[0];
+      for (const g of goblins) if (dist(ruby.x, ruby.y, g.x, g.y) < dist(ruby.x, ruby.y, near.x, near.y)) near = g;
+      popGoblin(near);
+      return;
+    }
+    const step = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    ruby.tx = clamp(ruby.x + step[0], 0.04, 0.96);
+    ruby.ty = clamp(ruby.y + step[1], 0.1, 0.94);
+    firstTouch();
+  });
+  again.addEventListener('click', () => { reset([]); cv.focus(); });
+
+  /* ---------- update ---------- */
+  function ease(p, tx, ty, k) {
+    k = Math.min(1, k);
+    if (Math.abs(tx - p.px) * W > 1) p.face = tx > p.px ? 1 : -1;
+    p.px += (tx - p.px) * k; p.py += (ty - p.py) * k;
+  }
+  function trailPointAt(d) {
+    let acc = 0;
+    for (let i = trail.length - 1; i > 0; i--) {
+      acc += dist(trail[i].x, trail[i].y, trail[i - 1].x, trail[i - 1].y);
+      if (acc >= d) return trail[i - 1];
+    }
+    return trail[0] || ruby;
+  }
+
+  function update(dt) {
+    const m = Math.min(W, H);
+    const dx = (ruby.tx - ruby.x) * W, dy = (ruby.ty - ruby.y) * H, d = Math.hypot(dx, dy);
+    if (d > 1) {
+      const step = Math.min(d, Math.min(m * 0.8, d * 4 + 20) * dt);
+      ruby.x += dx / d * step / W; ruby.y += dy / d * step / H;
+      if (Math.abs(dx) > 3) ruby.face = dx > 0 ? 1 : -1;
+    }
+    const lastPt = trail[trail.length - 1];
+    if (!lastPt || dist(lastPt.x, lastPt.y, ruby.x, ruby.y) > 4) {
+      trail.push({ x: ruby.x, y: ruby.y });
+      if (trail.length > 500) trail.shift();
+    }
+
+    for (const p of pets) {
+      if (p.state === 'lost' && touched && dist(ruby.x, ruby.y, p.px, p.py) < s * 0.95) {
+        p.state = 'following'; p.order = t;
+        chime(FOUND);
+        speak('Ruby found ' + p.name + '! Fly to the castle.');
+      }
+    }
+    const followers = pets.filter(p => p.state === 'following').sort((a, b) => a.order - b.order);
+    followers.forEach((p, k) => {
+      const target = trailPointAt((k + 1) * s * 0.8);
+      ease(p, target.x, target.y + s * 0.1 / H, dt * 7);
+    });
+
+    if (!ceremony && followers.length && dist(ruby.x, ruby.y, CASTLE.x, CASTLE.y) < s * 1.5) {
+      const p = followers[0];
+      p.state = 'busy';
+      ceremony = { pet: p, phase: 'cuddle', time: 0, heart: 0 };
+      speak(p.name + ' gives Ruby a cuddle.');
+    }
+    if (ceremony) {
+      const c = ceremony, p = c.pet; c.time += dt;
+      if (c.phase === 'cuddle') {
+        ease(p, ruby.x - ruby.face * s * 0.4 / W, ruby.y + s * 0.14 / H, dt * 7);
+        c.heart -= dt;
+        if (c.heart <= 0) {
+          c.heart = 0.3;
+          hearts.push({ x: (p.px + ruby.x) / 2 + (Math.random() - 0.5) * s * 0.5 / W, y: ruby.y - s * 0.35 / H, life: 1.5 });
+        }
+        if (c.time > 2.2) { c.phase = 'going'; c.time = 0; }
+      } else if (c.phase === 'going') {
+        ease(p, CASTLE.x, CASTLE.y - s * 0.2 / H, dt * 5);
+        if (c.time > 0.9) {
+          p.state = 'home'; drawBeds(); chime(HOME);
+          speak(p.name + ' has a bed and a treat.');
+          c.phase = 'rest'; c.time = 0;
+        }
+      } else if (c.time > 2.4) {
+        ceremony = null;
+        if (pets.every(q => q.state === 'home')) finish(false);
+      }
+    }
+
+    // sneaky goblins tiptoe to the castle to take a treat
+    if (touched && !done) {
+      spawnT -= dt;
+      if (spawnT <= 0 && goblins.length < 3) {
+        spawnT = 9;
+        goblins.push(Math.random() < 0.6
+          ? { x: -0.05, y: 0.3 + Math.random() * 0.6, state: 'sneak', loot: null, face: 1 }
+          : { x: 0.1 + Math.random() * 0.5, y: 1.06, state: 'sneak', loot: null, face: 1 });
+        if (!goblinSeen) { goblinSeen = true; if (!ceremony) speak('A goblin! Tap him.'); }
+      }
+    }
+    const gv = m * 0.075 * dt;
+    const walk = (g, tx, ty, v) => {
+      const gx = (tx - g.x) * W, gy = (ty - g.y) * H, gd = Math.hypot(gx, gy);
+      if (gd <= 3) return true;
+      g.x += gx / gd * Math.min(gd, v) / W; g.y += gy / gd * Math.min(gd, v) / H;
+      if (Math.abs(gx) > 2) g.face = gx > 0 ? 1 : -1;
+      return false;
+    };
+    for (const g of goblins) {
+      if (g.state === 'sneak') {
+        if (walk(g, CASTLE.x - s * 0.55 / W, CASTLE.y - s * 0.05 / H, gv)) g.state = 'wait';
+      } else if (g.state === 'wait') {
+        const p = pets.find(q => q.state === 'home' && q.treat);
+        if (p) {
+          p.treat = false; g.loot = p; g.state = 'run';
+          g.hx = 0.08 + Math.random() * 0.2; g.hy = 0.9;
+          drawBeds();
+          if (!ceremony) speak('A goblin took a treat! Tap him.');
+        }
+      } else if (g.state === 'run') {
+        if (walk(g, g.hx, g.hy, gv * 1.3)) g.state = 'hide';
+      }
+    }
+    for (const pf of puffs) pf.life -= dt;
+    puffs = puffs.filter(pf => pf.life > 0);
+
+    for (const st of skyStars) {
+      if (st.wait > 0) {
+        st.wait -= dt;
+        if (st.wait <= 0) respawnSkyStar(st);
+        continue;
+      }
+      if (st.fade < 1) st.fade = Math.min(1, st.fade + dt * 1.4);
+      if (!reduce) {
+        st.x += st.vx * dt;
+        if (st.x < 0.1 || st.x > 0.9) { st.vx = -st.vx; st.x = clamp(st.x, 0.1, 0.9); }
+        st.y = clamp(st.by + Math.sin(t * 1.2 + st.phase) * 0.015, 0.12, 0.84);
+      }
+      if (touched && st.fade > 0.35 && dist(ruby.x, ruby.y, st.x, st.y) < s * 0.65) {
+        puffs.push({ x: st.x, y: st.y, life: 0.6 });
+        chime([659.25, 880]);
+        st.wait = 2.4;
+      }
+    }
+
+    for (const h of hearts) { h.life -= dt; h.y -= dt * s * 0.5 / H; }
+    hearts = hearts.filter(h => h.life > 0);
+    if (done && finaleT < 1) finaleT = Math.min(1, finaleT + dt / 2.5);
+  }
+
+  /* ---------- drawing helpers ---------- */
+  function ell(c, x, y, rx, ry, rot) { c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot || 0, 0, Math.PI * 2); c.fill(); }
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, w, h, r);
+    else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+    c.fill();
+  }
+  function cloud(c, x, y, w) {
+    const h = w * 0.3;
+    c.fillStyle = C['cloud-shade'];
+    ell(c, x, y + h * 0.42, w * 0.5, h * 0.42);
+    c.fillStyle = C.cloud;
+    ell(c, x, y + h * 0.25, w * 0.5, h * 0.45);
+    ell(c, x - w * 0.22, y - h * 0.05, w * 0.22, h * 0.5);
+    ell(c, x + w * 0.06, y - h * 0.22, w * 0.26, h * 0.62);
+    ell(c, x + w * 0.3, y + h * 0.02, w * 0.18, h * 0.42);
+  }
+  function heart(c, x, y, r) {
+    c.beginPath();
+    c.moveTo(x, y + r * 0.9);
+    c.bezierCurveTo(x - r * 1.4, y - r * 0.2, x - r * 0.6, y - r * 1.2, x, y - r * 0.4);
+    c.bezierCurveTo(x + r * 0.6, y - r * 1.2, x + r * 1.4, y - r * 0.2, x, y + r * 0.9);
+    c.fill();
+  }
+  function drawSkyStar(c, x, y, r, color, fade, phase) {
+    const tw = reduce ? 1 : 0.88 + 0.12 * Math.sin(t * 3.2 + phase);
+    const rad = r * tw;
+    c.save(); c.translate(x, y);
+    c.globalAlpha = 0.26 * fade; c.fillStyle = color; ell(c, 0, 0, rad * 1.65, rad * 1.65);
+    c.globalAlpha = fade;
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, rad * 1.9);
+    g.addColorStop(0, 'rgba(255,244,190,0.7)'); g.addColorStop(1, 'rgba(255,244,190,0)');
+    c.fillStyle = g; ell(c, 0, 0, rad * 1.9, rad * 1.9);
+    c.rotate(reduce ? 0 : Math.sin(t * 0.9 + phase) * 0.14);
+    c.fillStyle = '#FFE478'; c.strokeStyle = color; c.lineWidth = Math.max(1.5, r * 0.16); c.lineJoin = 'round';
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const sr = i % 2 ? rad * 0.48 : rad, a = i / 10 * Math.PI * 2 - Math.PI / 2;
+      c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * sr, Math.sin(a) * sr);
+    }
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#FFFDF2'; ell(c, 0, 0, rad * 0.28, rad * 0.28);
+    c.restore();
+  }
+
+  function drawCastle(c, x, y, s) {
+    const tower = (tx, w, h, roofH) => {
+      c.fillStyle = C.stone; c.fillRect(tx - w / 2, y - h, w, h);
+      c.fillStyle = C['stone-shade']; c.fillRect(tx - w / 2, y - h, w * 0.18, h);
+      c.fillStyle = C.roof;
+      c.beginPath(); c.moveTo(tx - w * 0.68, y - h); c.lineTo(tx, y - h - roofH); c.lineTo(tx + w * 0.68, y - h); c.closePath(); c.fill();
+      c.fillStyle = C.glow; rr(c, tx - w * 0.16, y - h * 0.82, w * 0.32, w * 0.5, w * 0.16);
+    };
+    // middle tower and flag
+    tower(x, s * 0.62, s * 1.7, s * 0.55);
+    c.strokeStyle = C['stone-shade']; c.lineWidth = Math.max(1.5, s * 0.03);
+    c.beginPath(); c.moveTo(x, y - s * 2.25); c.lineTo(x, y - s * 2.55); c.stroke();
+    c.fillStyle = C.ruby;
+    c.beginPath(); c.moveTo(x, y - s * 2.55); c.lineTo(x + s * 0.28, y - s * 2.46); c.lineTo(x, y - s * 2.37); c.closePath(); c.fill();
+    // side towers
+    tower(x - s * 0.82, s * 0.48, s * 1.25, s * 0.45);
+    tower(x + s * 0.82, s * 0.48, s * 1.25, s * 0.45);
+    // wall with battlements
+    c.fillStyle = C.stone; c.fillRect(x - s * 0.8, y - s * 0.85, s * 1.6, s * 0.85);
+    for (let i = 0; i < 6; i++) c.fillRect(x - s * 0.8 + i * s * 0.29, y - s * 0.98, s * 0.16, s * 0.14);
+    c.fillStyle = C['stone-shade']; c.fillRect(x - s * 0.8, y - s * 0.06, s * 1.6, s * 0.06);
+    // door
+    c.fillStyle = C.door;
+    c.beginPath(); c.moveTo(x - s * 0.22, y); c.lineTo(x - s * 0.22, y - s * 0.36);
+    c.arc(x, y - s * 0.36, s * 0.22, Math.PI, 0); c.lineTo(x + s * 0.22, y); c.closePath(); c.fill();
+    c.fillStyle = C.glow; ell(c, x + s * 0.12, y - s * 0.26, s * 0.03, s * 0.03);
+  }
+
+  function drawRuby(c, x, y, s, face, t) {
+    c.save();
+    c.translate(x, y + (reduce ? 0 : Math.sin(t * 2.2) * s * 0.03));
+    c.scale(face, 1);
+    const flap = reduce ? 1 : 0.82 + 0.18 * Math.sin(t * 9);
+    c.lineCap = 'round';
+    // wings
+    c.fillStyle = C.wing; c.strokeStyle = C['stone-shade']; c.lineWidth = Math.max(1, s * 0.02);
+    c.globalAlpha = 0.85;
+    c.save(); c.translate(-s * 0.08, -s * 0.12); c.rotate(-0.6);
+    c.beginPath(); c.ellipse(-s * 0.24 * flap, 0, s * 0.27 * flap, s * 0.13, 0, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
+    c.save(); c.translate(-s * 0.08, -s * 0.02); c.rotate(0.45);
+    c.beginPath(); c.ellipse(-s * 0.18 * flap, 0, s * 0.2 * flap, s * 0.1, 0, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
+    c.globalAlpha = 1;
+    // legs and shoes
+    c.strokeStyle = C.skin; c.lineWidth = s * 0.05;
+    c.beginPath(); c.moveTo(-s * 0.06, s * 0.28); c.lineTo(-s * 0.07, s * 0.44); c.moveTo(s * 0.08, s * 0.28); c.lineTo(s * 0.09, s * 0.44); c.stroke();
+    c.fillStyle = C['ruby-deep']; ell(c, -s * 0.05, s * 0.46, s * 0.05, s * 0.03); ell(c, s * 0.11, s * 0.46, s * 0.05, s * 0.03);
+    // dress
+    c.fillStyle = C.ruby;
+    c.beginPath(); c.moveTo(-s * 0.08, -s * 0.16); c.lineTo(s * 0.1, -s * 0.16);
+    c.quadraticCurveTo(s * 0.2, s * 0.1, s * 0.26, s * 0.28);
+    c.quadraticCurveTo(0, s * 0.37, -s * 0.24, s * 0.28);
+    c.quadraticCurveTo(-s * 0.16, s * 0.1, -s * 0.08, -s * 0.16); c.fill();
+    // arm and wand
+    c.strokeStyle = C.skin; c.lineWidth = s * 0.05;
+    c.beginPath(); c.moveTo(s * 0.06, -s * 0.07); c.lineTo(s * 0.3, -s * 0.14); c.stroke();
+    c.strokeStyle = C.wood; c.lineWidth = s * 0.03;
+    c.beginPath(); c.moveTo(s * 0.3, -s * 0.14); c.lineTo(s * 0.42, -s * 0.34); c.stroke();
+    const g = c.createRadialGradient(s * 0.42, -s * 0.34, 0, s * 0.42, -s * 0.34, s * 0.3);
+    g.addColorStop(0, 'rgba(255,240,190,0.9)'); g.addColorStop(1, 'rgba(255,240,190,0)');
+    c.fillStyle = g; ell(c, s * 0.42, -s * 0.34, s * 0.3, s * 0.3);
+    c.fillStyle = C.glow; ell(c, s * 0.42, -s * 0.34, s * 0.05, s * 0.05);
+    // hair, head, face
+    c.fillStyle = C['ruby-deep']; ell(c, -s * 0.03, -s * 0.33, s * 0.18, s * 0.18); ell(c, -s * 0.17, -s * 0.46, s * 0.07, s * 0.07);
+    c.fillStyle = C.skin; ell(c, s * 0.02, -s * 0.3, s * 0.15, s * 0.15);
+    c.fillStyle = C['ruby-deep'];
+    c.beginPath(); c.arc(s * 0.02, -s * 0.3, s * 0.156, Math.PI * 1.0, Math.PI * 1.8); c.fill();
+    c.fillStyle = C.line; ell(c, s * 0.09, -s * 0.29, s * 0.018, s * 0.022);
+    c.fillStyle = 'rgba(240,120,140,0.55)'; ell(c, s * 0.05, -s * 0.23, s * 0.03, s * 0.02);
+    c.strokeStyle = C.line; c.lineWidth = Math.max(1, s * 0.015);
+    c.beginPath(); c.arc(s * 0.09, -s * 0.25, s * 0.04, Math.PI * 0.2, Math.PI * 0.75); c.stroke();
+    c.restore();
+  }
+
+  function drawPet(c, x, y, s, p, o) {
+    o = o || {};
+    c.save(); c.translate(x, y); c.scale(o.face || 1, 1);
+    c.lineCap = 'round';
+    const kitten = p.kind === 'kitten';
+    const edge = 'rgba(44,42,74,0.28)', dark = 'rgba(60,40,60,0.2)';
+    // tail
+    c.strokeStyle = p.coat; c.lineWidth = s * 0.09;
+    c.beginPath();
+    if (kitten) { c.moveTo(-s * 0.2, s * 0.26); c.quadraticCurveTo(-s * 0.5, s * 0.22, -s * 0.42, -s * 0.1); }
+    else { c.moveTo(-s * 0.2, s * 0.2); c.quadraticCurveTo(-s * 0.4, s * 0.1, -s * 0.36, -s * 0.02); }
+    c.stroke();
+    // body
+    c.strokeStyle = edge; c.lineWidth = Math.max(1, s * 0.02);
+    c.fillStyle = p.coat;
+    c.beginPath(); c.ellipse(0, s * 0.18, s * 0.26, s * 0.24, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; ell(c, s * 0.05, s * 0.24, s * 0.13, s * 0.14);
+    // ears behind head for kitten, over head for puppy
+    if (kitten) {
+      for (const sx of [-1, 1]) {
+        c.fillStyle = p.coat;
+        c.beginPath(); c.moveTo(s * 0.06 + sx * s * 0.2, -s * 0.24); c.lineTo(s * 0.06 + sx * s * 0.18, -s * 0.5); c.lineTo(s * 0.06 + sx * s * 0.04, -s * 0.36); c.closePath(); c.fill(); c.stroke();
+      }
+    }
+    // head
+    c.fillStyle = p.coat;
+    c.beginPath(); c.ellipse(s * 0.06, -s * 0.18, s * 0.24, s * 0.22, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    if (!kitten) {
+      for (const sx of [-1, 1]) {
+        c.fillStyle = p.coat; ell(c, s * 0.06 + sx * s * 0.23, -s * 0.2, s * 0.08, s * 0.16, sx * 0.25);
+        c.fillStyle = dark; ell(c, s * 0.06 + sx * s * 0.23, -s * 0.2, s * 0.08, s * 0.16, sx * 0.25);
+      }
+      c.fillStyle = 'rgba(255,255,255,0.4)'; ell(c, s * 0.08, -s * 0.1, s * 0.1, s * 0.08);
+    }
+    // face
+    c.strokeStyle = C.line; c.fillStyle = C.line; c.lineWidth = Math.max(1, s * 0.022);
+    if (o.sleep) {
+      c.beginPath(); c.arc(-s * 0.02, -s * 0.2, s * 0.035, 0.1, Math.PI - 0.1); c.stroke();
+      c.beginPath(); c.arc(s * 0.15, -s * 0.2, s * 0.035, 0.1, Math.PI - 0.1); c.stroke();
+    } else {
+      ell(c, -s * 0.02, -s * 0.2, s * 0.03, s * 0.035); ell(c, s * 0.15, -s * 0.2, s * 0.03, s * 0.035);
+    }
+    if (kitten) {
+      c.fillStyle = '#E88BA0'; ell(c, s * 0.065, -s * 0.12, s * 0.022, s * 0.016);
+      c.lineWidth = Math.max(0.8, s * 0.012);
+      c.beginPath();
+      c.moveTo(-s * 0.04, -s * 0.11); c.lineTo(-s * 0.2, -s * 0.13); c.moveTo(-s * 0.04, -s * 0.08); c.lineTo(-s * 0.19, -s * 0.05);
+      c.moveTo(s * 0.17, -s * 0.11); c.lineTo(s * 0.33, -s * 0.13); c.moveTo(s * 0.17, -s * 0.08); c.lineTo(s * 0.32, -s * 0.05);
+      c.stroke();
+    } else {
+      ell(c, s * 0.075, -s * 0.12, s * 0.035, s * 0.026);
+    }
+    c.lineWidth = Math.max(1, s * 0.018);
+    c.beginPath(); c.arc(s * 0.07, -s * 0.09, s * 0.04, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+    c.restore();
+  }
+
+  function drawGoblin(c, x, y, s, g, t) {
+    const still = reduce || g.state === 'wait' || g.state === 'hide';
+    const tip = still ? 0 : Math.abs(Math.sin(t * 6 + g.y * 20)) * s * 0.05;
+    c.save(); c.translate(x, y - tip); c.scale(g.face || 1, 1);
+    c.lineCap = 'round';
+    const green = '#86C46F', deep = '#4F9150';
+    // feet and tunic
+    c.fillStyle = deep; ell(c, -s * 0.1, s * 0.38, s * 0.1, s * 0.045); ell(c, s * 0.12, s * 0.38, s * 0.1, s * 0.045);
+    c.fillStyle = '#6B5A8C'; ell(c, 0, s * 0.18, s * 0.2, s * 0.22);
+    // ears
+    c.fillStyle = deep;
+    c.beginPath(); c.moveTo(-s * 0.16, -s * 0.2); c.lineTo(-s * 0.46, -s * 0.34); c.lineTo(-s * 0.18, -s * 0.06); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(s * 0.18, -s * 0.2); c.lineTo(s * 0.44, -s * 0.36); c.lineTo(s * 0.2, -s * 0.06); c.closePath(); c.fill();
+    // head and nose
+    c.fillStyle = green; ell(c, s * 0.02, -s * 0.15, s * 0.24, s * 0.2);
+    c.fillStyle = deep; ell(c, s * 0.2, -s * 0.1, s * 0.09, s * 0.06);
+    // eyes, brows, mouth
+    c.fillStyle = '#FFFFFF'; ell(c, -s * 0.04, -s * 0.2, s * 0.05, s * 0.055); ell(c, s * 0.1, -s * 0.2, s * 0.05, s * 0.055);
+    c.fillStyle = C.line; ell(c, -s * 0.03, -s * 0.195, s * 0.022, s * 0.026); ell(c, s * 0.11, -s * 0.195, s * 0.022, s * 0.026);
+    c.strokeStyle = C.line; c.lineWidth = Math.max(1, s * 0.025);
+    c.beginPath(); c.moveTo(-s * 0.1, -s * 0.29); c.lineTo(-s * 0.01, -s * 0.26); c.moveTo(s * 0.17, -s * 0.29); c.lineTo(s * 0.08, -s * 0.26); c.stroke();
+    c.beginPath(); c.arc(s * 0.05, -s * 0.03, s * 0.06, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+    // the treat he took
+    if (g.loot) {
+      if (g.loot.kind === 'puppy') {
+        c.strokeStyle = '#FFF7E8'; c.lineWidth = s * 0.07;
+        c.beginPath(); c.moveTo(-s * 0.1, -s * 0.5); c.lineTo(s * 0.14, -s * 0.5); c.stroke();
+        c.fillStyle = '#FFF7E8';
+        for (const [bx, by] of [[-0.12, -0.54], [-0.12, -0.46], [0.16, -0.54], [0.16, -0.46]]) ell(c, bx * s, by * s, s * 0.05, s * 0.05);
+      } else {
+        c.fillStyle = '#EAF6FF'; ell(c, 0, -s * 0.5, s * 0.14, s * 0.07);
+        c.beginPath(); c.moveTo(s * 0.12, -s * 0.5); c.lineTo(s * 0.23, -s * 0.57); c.lineTo(s * 0.23, -s * 0.43); c.closePath(); c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  function nameTag(c, text, x, y, s) {
+    const fs = Math.max(13, s * 0.26);
+    c.font = '700 ' + fs + 'px Andika, "Century Gothic", Verdana, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(text).width + fs * 0.9, h = fs * 1.5;
+    c.fillStyle = C.panel; c.globalAlpha = 0.92; rr(c, x - w / 2, y - h / 2, w, h, h / 2); c.globalAlpha = 1;
+    c.fillStyle = C.ink; c.fillText(text, x, y + fs * 0.04);
+  }
+
+  function drawTrail() {
+    const n = trail.length;
+    if (n < 3) return;
+    const count = pets.filter(p => p.state === 'following').length + (ceremony && ceremony.phase !== 'rest' ? 1 : 0);
+    const want = s * 1.8 + count * s * 0.8;
+    const P = [[trail[n - 1].x * W, trail[n - 1].y * H]];
+    let acc = 0;
+    for (let i = n - 2; i >= 0 && acc < want; i--) {
+      const q = [trail[i].x * W, trail[i].y * H], p = P[P.length - 1];
+      acc += Math.hypot(q[0] - p[0], q[1] - p[1]);
+      P.push(q);
+    }
+    P.reverse();
+    if (P.length < 3) return;
+    const N = P.map((p, i) => {
+      const q = P[Math.max(0, i - 1)], r = P[Math.min(P.length - 1, i + 1)];
+      const dx = r[0] - q[0], dy = r[1] - q[1], d = Math.hypot(dx, dy) || 1;
+      return [-dy / d, dx / d];
+    });
+    const w = s * 0.045;
+    ctx.lineCap = 'butt'; ctx.lineWidth = w * 1.25;
+    for (let i = 0; i < P.length - 1; i++) {
+      ctx.globalAlpha = Math.min(0.9, (i + 1) / P.length * 1.4);
+      for (let j = 0; j < 6; j++) {
+        const o = (j - 2.5) * w;
+        ctx.strokeStyle = RAINBOW[j];
+        ctx.beginPath();
+        ctx.moveTo(P[i][0] + N[i][0] * o, P[i][1] + N[i][1] * o);
+        ctx.lineTo(P[i + 1][0] + N[i + 1][0] * o, P[i + 1][1] + N[i + 1][1] * o);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    const c = ctx, cx = CASTLE.x * W, cy = CASTLE.y * H;
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, C['sky-top']); sky.addColorStop(1, C['sky-low']);
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+
+    if (C.night === '1') {
+      c.fillStyle = C.glow;
+      for (const st of stars) { c.globalAlpha = 0.65; ell(c, st.x * W, st.y * H, st.r, st.r); }
+      c.globalAlpha = 1;
+    }
+    c.globalAlpha = 0.7;
+    for (const d of drift) {
+      const x = reduce ? d.x : ((d.x + t * d.v) % 1.4) - 0.2;
+      cloud(c, x * W, d.y * H, s * d.w);
+    }
+    c.globalAlpha = 1;
+
+    // the big rainbow when everyone is home
+    if (done && finaleT > 0) {
+      const R = Math.min(W * 0.44, H * 0.62), lw = s * 0.1;
+      c.lineCap = 'round'; c.lineWidth = lw; c.globalAlpha = 0.85;
+      for (let j = 0; j < 6; j++) {
+        c.strokeStyle = RAINBOW[j];
+        c.beginPath(); c.arc(cx, cy + s * 0.2, R - j * lw, Math.PI, Math.PI + Math.PI * finaleT); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+
+    for (const st of skyStars) {
+      if (st.wait <= 0 && st.fade > 0) drawSkyStar(c, st.x * W, st.y * H, s * 0.22, RAINBOW[st.ci], st.fade, st.phase);
+    }
+
+    cloud(c, cx, cy + s * 0.1, s * 3.3);
+    drawCastle(c, cx, cy, s);
+    if (!done && pets.some(p => p.state === 'following')) {
+      const pulse = reduce ? 0.5 : 0.35 + 0.25 * Math.sin(t * 2.5);
+      const g = c.createRadialGradient(cx, cy - s * 0.25, 0, cx, cy - s * 0.25, s * 0.7);
+      g.addColorStop(0, 'rgba(255,233,168,' + pulse + ')'); g.addColorStop(1, 'rgba(255,233,168,0)');
+      c.fillStyle = g; ell(c, cx, cy - s * 0.25, s * 0.7, s * 0.7);
+    }
+
+    for (const p of pets) if (p.state === 'lost') cloud(c, p.x * W, p.y * H + s * 0.42, s * 1.5);
+
+    drawTrail();
+
+    for (const p of pets) {
+      if (p.state === 'home') continue;
+      const lost = p.state === 'lost';
+      const bob = reduce || !lost ? 0 : Math.sin(t * 1.6 + p.i) * s * 0.02;
+      drawPet(c, p.px * W, p.py * H + bob, s * 0.9, p, { face: lost ? (ruby.x > p.px ? 1 : -1) : p.face });
+    }
+    drawRuby(c, ruby.x * W, ruby.y * H, s * 1.25, ruby.face, t);
+    for (const p of pets) {
+      if (p.state === 'following' || p.state === 'busy') nameTag(c, p.name, p.px * W, p.py * H - s * 0.62, s);
+    }
+
+    for (const g of goblins) drawGoblin(c, g.x * W, g.y * H, s * 0.95, g, t);
+    for (const pf of puffs) {
+      const k = 1 - pf.life / 0.6;
+      c.globalAlpha = 1 - k;
+      for (let j = 0; j < 6; j++) {
+        const a = j / 6 * Math.PI * 2, rad = s * (0.15 + 0.55 * k);
+        c.fillStyle = RAINBOW[j];
+        ell(c, pf.x * W + Math.cos(a) * rad, pf.y * H + Math.sin(a) * rad, s * 0.09, s * 0.09);
+      }
+    }
+    c.globalAlpha = 1;
+
+    c.fillStyle = '#F58CA8';
+    for (const h of hearts) { c.globalAlpha = Math.min(1, h.life); heart(c, h.x * W, h.y * H, s * 0.1); }
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- beds ---------- */
+  const bedCtx = [];
+  PETS.forEach((p, i) => {
+    const box = document.createElement('div'); box.className = 'bed';
+    const cnv = document.createElement('canvas'); cnv.width = 320; cnv.height = 240;
+    cnv.setAttribute('role', 'img');
+    const label = document.createElement('span'); label.textContent = ' ';
+    box.append(cnv, label); bedsEl.append(box);
+    bedCtx.push({ c: cnv.getContext('2d'), cnv, label });
+  });
+  function drawBeds() {
+    pets.forEach((p, i) => {
+      const { c, cnv, label } = bedCtx[i], home = p.state === 'home';
+      c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 160, 120);
+      c.fillStyle = C.wood; rr(c, 12, 30, 18, 70, 6); rr(c, 12, 74, 138, 22, 6); rr(c, 136, 58, 14, 42, 5);
+      c.fillStyle = C.linen; rr(c, 26, 62, 114, 18, 6);
+      c.fillStyle = C.cloud; rr(c, 30, 48, 44, 18, 8);
+      if (home) {
+        drawPet(c, 56, 52, 56, p, { sleep: true });
+        c.fillStyle = RAINBOW[(i * 2 + 3) % 6]; rr(c, 44, 60, 98, 26, 8);
+        c.fillStyle = 'rgba(255,255,255,0.45)'; rr(c, 44, 60, 98, 7, 4);
+        if (!p.treat) {
+          // a goblin has it
+        } else if (p.kind === 'puppy') {
+          c.strokeStyle = '#FFF7E8'; c.lineWidth = 6; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(98, 76); c.lineTo(122, 76); c.stroke();
+          c.fillStyle = '#FFF7E8';
+          for (const [bx, by] of [[96, 72], [96, 80], [124, 72], [124, 80]]) ell(c, bx, by, 4.5, 4.5);
+        } else {
+          c.fillStyle = '#EAF6FF'; ell(c, 108, 76, 13, 6.5);
+          c.beginPath(); c.moveTo(119, 76); c.lineTo(129, 69); c.lineTo(129, 83); c.closePath(); c.fill();
+          c.fillStyle = C.line; ell(c, 101, 75, 1.4, 1.4);
+        }
+      } else {
+        c.globalAlpha = 0.55; c.fillStyle = C['stone-shade']; rr(c, 84, 64, 54, 18, 6); c.globalAlpha = 1;
+      }
+      label.textContent = home ? p.name : ' ';
+      cnv.setAttribute('aria-label', home ? p.name + ' is asleep in bed with a treat' : 'An empty bed');
+    });
+  }
+
+  /* ---------- loop ---------- */
+  function resize() {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    s = clamp(Math.min(W, H) * 0.15, 24, 110);
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now; t += dt;
+    if (W > 0 && H > 0) { update(dt); draw(); }
+    requestAnimationFrame(frame);
+  }
+
+  function start(data) {
+    readTheme(); showSound(); resize();
+    reset(data && data.home ? data.home : []);
+    new ResizeObserver(resize).observe(cv);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTheme);
+    new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {});
+    requestAnimationFrame(frame);
+  }
+
+  const hot = window.claude && window.claude.hot;
+  try { if (hot && hot.snapshot) hot.snapshot(() => ({ home: pets ? pets.filter(p => p.state === 'home').map(p => p.name) : [] })); } catch (e) {}
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,43 @@
+// Keeps the home hub and its games working offline once opened.
+// Bump VERSION whenever hub files or banner art change.
+const VERSION = 'amelias-hub-2';
+const FILES = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'assets/icon-180.png',
+  'assets/icon-192.png',
+  'assets/icon-512.png',
+  'assets/hub-ruby.jpg',
+  'assets/hub-salon.jpg',
+  'assets/hub-party.jpg',
+  'assets/hub-hatchery.jpg',
+  'ruby-rainbow-rescue/index.html',
+  'unicorn-hair-salon/index.html',
+  'kitten-party/index.html'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(ks => Promise.all(ks.filter(k => k.startsWith('amelias-hub-') && k !== VERSION).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || e.request.headers.has('range')) return;
+  const url = new URL(e.request.url);
+  if (url.pathname.includes('/magic-baby-hatchery/')) return;
+  e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(hit => hit || fetch(e.request).then(res => {
+    if (res.status === 200 && url.origin === location.origin) {
+      const copy = res.clone();
+      caches.open(VERSION).then(c => c.put(e.request, copy));
+    }
+    return res;
+  })));
+});

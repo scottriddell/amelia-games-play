@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hatchery">
+<meta name="theme-color" content="#fde8f6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
+<title>Magic Baby Hatchery</title>
+<style>
+  :root{ --ink:#3a2d4a; --pink:#ff7aa8; --purple:#8b6bd8; --purple-d:#5f45a8;
+    --font:"Andika","Century Gothic","Avenir Next","Trebuchet MS",ui-rounded,system-ui,sans-serif; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  [hidden]{display:none !important}
+  html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;background:#f3e9f7}
+  body{font-family:var(--font);color:var(--ink)}
+  button{font-family:inherit;color:inherit;border:0;cursor:pointer}
+  button:focus-visible{outline:4px solid var(--purple-d);outline-offset:4px}
+  img{-webkit-user-drag:none;pointer-events:none}
+
+  /* fixed 1200 x 900 stage, scaled to fit the screen */
+  #stage{position:absolute;left:50%;top:50%;width:1200px;height:900px;transform-origin:0 0;overflow:hidden;background:#fff}
+  .screen{position:absolute;inset:0;display:none;background-size:cover;background-position:center}
+  .screen.on{display:block}
+  #egg{background-image:url(assets/img/bg-nest.jpg)}
+  #home{background-image:url(assets/img/bg-meadow.jpg)}
+  #find{background-image:url(assets/img/bg-market.jpg)}
+  #bath{background-image:url(assets/img/bg-bath.jpg)}
+  #toy{background-image:url(assets/img/bg-toyroom.jpg)}
+  #castle{background-image:url(assets/img/bg-castle.jpg)}
+  #dressup{background-image:linear-gradient(180deg,rgba(255,244,251,.55),rgba(242,232,255,.65)),url(assets/img/bg-meadow.jpg)}
+  #nursery{background-image:url(assets/img/bg-nursery.jpg)}
+  #garden{background-image:url(assets/img/bg-garden.jpg)}
+
+  .card{background:rgba(255,255,255,.94);border-radius:30px;box-shadow:0 6px 0 rgba(58,45,74,.12)}
+  .words{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em .34em;font-weight:700;line-height:1.2}
+  .word{padding:0 .08em;border-radius:.25em}
+  .canHear .word{cursor:pointer}
+  .muted .canHear .word{cursor:default}
+  .word.said{animation:said .7s}
+  @keyframes said{0%{background:#ffe27a}100%{background:transparent}}
+  .round{position:absolute;background:rgba(255,255,255,.94);border-radius:50%;box-shadow:0 4px 0 rgba(58,45,74,.14);font-size:30px;width:72px;height:72px;display:grid;place-items:center}
+  .big-btn{background:var(--purple);color:#fff;font-size:36px;font-weight:700;padding:.35em 1.1em;border-radius:999px;box-shadow:0 6px 0 var(--purple-d)}
+  .big-btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--purple-d)}
+  .say{background:#f1ebfb;border-radius:50%;width:64px;height:64px;font-size:30px;flex:none;display:none}
+  .canHear .say{display:block}
+  .muted .canHear .say{display:none}
+  .scorePill{background:#f1ebfb;color:var(--purple-d);border-radius:999px;padding:4px 20px;font-size:28px;font-weight:700;white-space:nowrap;flex:none}
+  .scorePill:empty{display:none}
+  .acc-overlay{position:absolute;height:auto;pointer-events:none;transform:translate(-50%,-50%);z-index:2}
+
+  /* ---------- egg ---------- */
+  #eggText{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;top:40px;padding:14px 40px;font-size:60px;white-space:nowrap}
+  #eggBox{position:absolute;left:50%;bottom:205px;width:250px;height:342px;margin-left:-125px;padding:0;background:transparent;transform-origin:50% 95%}
+  #eggBox img{width:100%;height:100%;object-fit:contain;display:block}
+  #eggBox svg{position:absolute;inset:0;width:100%;height:100%}
+  #eggChoices{position:absolute;left:32px;right:32px;bottom:18px;margin:0;padding:0;border:0;min-width:0}
+  #eggChoices legend{margin:0 0 8px;padding:2px 22px 5px;font-size:30px;font-weight:700}
+  #eggOptions{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  .egg-choice{position:relative;display:grid;min-height:125px;cursor:pointer}
+  .egg-choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .egg-choice .card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:8px 4px;border:4px solid transparent;font-size:23px;font-weight:700;line-height:1.12;text-align:center;white-space:nowrap}
+  .egg-choice img{width:76px;height:68px;object-fit:contain}
+  .egg-choice input:checked + .card{background:#f2eafb;border-color:var(--purple-d)}
+  #eggBox:focus-visible,.egg-choice input:focus-visible + .card{outline:4px solid var(--purple-d);outline-offset:4px}
+  #hatchling{position:absolute;left:0;right:0;bottom:200px;margin:0 auto;width:fit-content;height:356px;display:none}
+  #hatchling img.kit{height:100%;width:auto;display:block}
+  .wobble{animation:wobble .5s}
+  @keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+  .pop{animation:pop .7s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+  #namePanel{position:absolute;left:50%;top:36px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:16px;padding:22px 34px;width:900px}
+  #nameAsk{font-size:46px}
+  #nameInput{font-family:inherit;font-size:40px;font-weight:700;padding:.2em .6em;border-radius:18px;border:4px solid #d9cdee;text-align:center;width:420px;color:var(--ink);user-select:text;-webkit-user-select:text}
+  #nameSugg{display:flex;gap:14px}
+  #nameSugg button{background:#f1ebfb;border-radius:999px;padding:.25em .9em;font-size:34px;font-weight:700}
+
+  /* ---------- home ---------- */
+  #nameTag{position:absolute;left:24px;top:20px;font-size:44px;font-weight:700;padding:4px 26px}
+  #hearts{position:absolute;left:50%;top:20px;transform:translateX(-50%);font-size:48px;line-height:1.15;letter-spacing:8px;padding:4px 22px 6px;white-space:nowrap}
+  #hearts .h{color:#e3d9ec}
+  #hearts .h.full{color:var(--pink)}
+  #gear{right:24px;top:18px}
+  #needCard{position:absolute;left:0;right:0;top:114px;margin:0 auto;width:fit-content;display:none;flex-direction:column;align-items:center;gap:14px;padding:16px 36px 22px;max-width:1000px;min-width:480px;z-index:3}
+  #needCard.on{display:flex}
+  #needWords{font-size:50px}
+  #needCard::after{content:"";position:absolute;bottom:-20px;left:50%;margin-left:-20px;border:20px solid transparent;border-top-color:rgba(255,255,255,.94);border-bottom:0}
+  #cwrap{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);cursor:pointer;transition:height 1.4s cubic-bezier(.3,1.5,.5,1)}
+  #cwrap img.kit{height:100%;width:auto;display:block}
+  .mud{position:absolute;background:rgba(138,104,74,.82);border-radius:52% 61% 43% 57%/55% 45% 60% 48%;pointer-events:none;z-index:2}
+  #zzz{position:absolute;right:-10%;top:-6%;font-size:46px;font-weight:700;color:#7d6aa8;display:none;animation:zz 2.4s ease-in-out infinite;z-index:3}
+  @keyframes zz{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-14px);opacity:1}}
+  .bounce{animation:bounce .6s}
+  @keyframes bounce{0%,100%{translate:0 0}40%{translate:0 -7%}}
+  #snack{position:absolute;left:50%;top:56%;height:34%;transform:translate(-50%,-50%);transition:transform .25s,opacity .3s;opacity:0;z-index:3}
+  #msg{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;bottom:14px;font-size:44px;padding:2px 34px 6px;white-space:nowrap}
+  #needCard.on ~ #msg{display:none}
+  #friends{position:absolute;left:18px;bottom:14px;display:flex;gap:4px;align-items:flex-end}
+  #friends .f{position:relative;height:104px;cursor:pointer}
+  #friends .f img.kit{height:100%;width:auto;display:block}
+  #friendNote{position:absolute;left:18px;bottom:124px;transform:translateX(-50%);padding:4px 18px;font-size:26px;font-weight:700;white-space:nowrap;pointer-events:none;z-index:5}
+  #playLeft,#playOptions{position:absolute;bottom:165px;width:220px;display:grid;gap:12px;margin:0;border:0;padding:0}
+  #playLeft{left:20px}
+  #playOptions{right:20px}
+  #playLeft button,#playOptions button{min-height:68px;padding:6px 14px;font-size:26px;font-weight:700;text-align:center;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+  #playLeft button:active:not(:disabled),#playOptions button:active:not(:disabled){background:#f1ebfb}
+  #playLeft button:disabled,#playOptions button:disabled{opacity:.65;cursor:default}
+  .heartFloat{position:absolute;font-size:50px;color:var(--pink);pointer-events:none;animation:float 1.6s ease-out forwards;z-index:4}
+  @keyframes float{0%{opacity:0;transform:translateY(0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translateY(-190px) scale(1.2)}}
+
+  /* ---------- find ---------- */
+  .back{left:20px;top:18px}
+  .phrase{position:absolute;left:118px;right:118px;top:16px;display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 26px;min-height:84px}
+  .phrase .words{font-size:52px}
+  #findMini{position:absolute;right:16px;top:8px;height:100px}
+  #findMini img.kit{height:100%;width:auto;display:block}
+  .item{position:absolute;transform:translate(-50%,-100%);cursor:pointer;padding:14px 14px 4px;transition:transform .3s,opacity .4s}
+  .item img{height:100%;display:block;filter:drop-shadow(0 4px 3px rgba(70,50,40,.35))}
+  .item.no{animation:no .45s}
+  @keyframes no{0%,100%{transform:translate(-50%,-100%)}25%{transform:translate(-62%,-100%)}75%{transform:translate(-38%,-100%)}}
+  .item.hint img{animation:hint 1.4s ease-in-out infinite}
+  @keyframes hint{0%,100%{filter:drop-shadow(0 0 0 #ffd84a)}50%{filter:drop-shadow(0 0 16px #ffc400) drop-shadow(0 0 6px #fff)}}
+  .item.got{transform:translate(-50%,-120%) scale(1.9);opacity:0;z-index:5}
+
+  /* ---------- bath ---------- */
+  #tubArea{position:absolute;left:370px;top:396px;width:460px;height:249px}
+  #tubArea img.tub{position:absolute;left:0;top:0;width:100%;height:100%}
+  #water{position:absolute;left:8%;top:9.5%;width:84%;height:18%;border-radius:50%;background:#dff1fb;transition:background .7s}
+  #bathKit{position:absolute;left:50%;bottom:22%;height:300px;transform:translateX(-50%)}
+  #bathKit img.kit{height:100%;width:auto;display:block}
+  #bubbles{position:absolute;left:-40%;right:-40%;bottom:60%;height:10px;pointer-events:none}
+  .bub{position:absolute;bottom:0;border-radius:50%;opacity:.9;animation:rise linear forwards;box-shadow:inset -4px -4px 8px rgba(255,255,255,.6)}
+  @keyframes rise{0%{transform:translateY(0) scale(.4);opacity:0}15%{opacity:.95}100%{transform:translateY(-520px) scale(1.1);opacity:0}}
+  #pots{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:56px}
+  .pot{display:flex;flex-direction:column;align-items:center;background:transparent;padding:0}
+  .pot img{height:126px;display:block;transition:transform .3s;filter:drop-shadow(0 5px 4px rgba(70,50,40,.3))}
+  .pot.tip img{transform:rotate(-24deg) translateY(-14px)}
+  .pot span{font-size:38px;font-weight:700;background:rgba(255,255,255,.94);border-radius:16px;padding:0 18px 3px;margin-top:2px}
+  #drain{right:24px;top:130px}
+  #hintRow{position:absolute;right:20px;top:330px;display:none;align-items:center;gap:8px;font-size:32px;font-weight:700;padding:12px 18px}
+  #hintRow.on{display:flex}
+  #hintRow .dot{width:50px;height:50px;border-radius:50%;border:4px solid #e9e2f2;display:block}
+  #hintRow .col{display:flex;flex-direction:column;align-items:center;gap:2px}
+  #bath.free-play .round{width:84px;height:84px}
+  @keyframes soft-bubbles{0%,100%{opacity:0}20%,70%{opacity:.9}}
+
+  /* ---------- toy room (duck cup shuffle + toy box) ---------- */
+  #toyBack,#castleBack,#dressBack,#nurseryBack,#gardenBack{width:84px;height:84px;z-index:5}
+  #toyTabs{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;gap:14px;z-index:5}
+  #toyTabs button{min-height:64px;padding:8px 26px;border-radius:999px;background:rgba(255,255,255,.9);box-shadow:0 5px 0 rgba(58,45,74,.14);font-size:28px;font-weight:700}
+  #toyTabs button.on,#toyTabs button[aria-selected="true"],#toyTabs button[aria-pressed="true"]{background:var(--purple);color:#fff;box-shadow:0 5px 0 var(--purple-d)}
+  #duckMode,#toyBoxMode{position:absolute;inset:0}
+  #duckMode .phrase,#toyBoxMode .phrase{top:102px;min-height:80px}
+  #duckMode .phrase .words,#toyBoxMode .phrase .words{font-size:46px}
+  #duckStage{margin-top:245px !important}
+  #duckDistract{position:absolute;inset:0;pointer-events:none;z-index:0}
+  .duckBasket{position:absolute;left:0;bottom:18px;width:190px;height:182px;background:transparent;padding:0;border-radius:45px;transition:transform .25s ease-in-out}
+  .duckBasket:disabled{cursor:default}
+  .basketCover{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;transform-origin:center bottom;filter:drop-shadow(0 6px 4px #49382438)}
+  .duckBasket.open .basketCover{transform:translateY(-120px) rotate(-9deg) scale(.78)}
+  #toyDuck{position:absolute;left:50%;bottom:5px;width:116px;height:116px;object-fit:contain;object-position:center bottom;transform:translateX(-50%);z-index:1;filter:drop-shadow(0 4px 3px #49382438)}
+  #duckAgain{position:absolute;left:0;right:0;bottom:34px;margin:0 auto;width:fit-content;min-height:84px}
+  @media (prefers-reduced-motion:no-preference){
+    .duckBasket.open .basketCover{transition:transform .42s ease-out}
+  }
+  #toyBoxBaby{position:absolute;left:0;right:0;top:215px;margin:0 auto;width:fit-content;height:330px}
+  #toyBoxBaby img.kit{height:100%;width:auto;display:block}
+  #toyBoxStage{position:absolute;left:60px;right:60px;bottom:26px;display:flex;justify-content:center;gap:34px;align-items:flex-end}
+  .toyBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:210px;min-height:220px;padding:16px 14px;font-size:32px;font-weight:700;transition:transform .2s}
+  .toyBtn:active{transform:translateY(4px)}
+  .toyBtn img{width:150px;height:132px;object-fit:contain;display:block}
+  #toyFx{position:absolute;inset:-240px 0 0 0;pointer-events:none;z-index:4}
+
+  /* ---------- castle ---------- */
+  #castle .phrase .words{font-size:46px}
+  #castleGrid{position:absolute;left:56px;right:56px;top:124px;bottom:112px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:22px}
+  .castleCard{position:relative;background:rgba(255,255,255,.92);border-radius:28px;box-shadow:0 6px 0 rgba(58,45,74,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;cursor:pointer;transition:transform .18s}
+  .castleCard:active{transform:translateY(3px)}
+  .castleCard .spriteWrap{position:relative;height:175px;width:fit-content;margin:0 auto}
+  .castleCard .spriteWrap img.kit{height:100%;width:auto;display:block}
+  .castleCard .castleName{font-size:30px;font-weight:700;line-height:1.15}
+  .castleCard .castleLabel{font-size:20px;font-weight:700;opacity:.72}
+  #castlePager{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:22px;background:rgba(255,255,255,.94);border-radius:999px;padding:8px 20px;box-shadow:0 6px 0 rgba(58,45,74,.12)}
+  #castlePager .round{position:static;width:62px;height:62px;font-size:26px;background:#f1ebfb;box-shadow:0 3px 0 rgba(58,45,74,.14)}
+  #castlePage{font-size:28px;font-weight:700;min-width:90px;text-align:center}
+
+  /* ---------- dress up ---------- */
+  #dressup .phrase .words{font-size:48px}
+  #dressPreview{position:absolute;left:0;right:0;top:145px;margin:0 auto;width:fit-content;height:390px}
+  #dressPreview img.kit{height:100%;width:auto;display:block}
+  #dressChoices{position:absolute;left:48px;right:48px;bottom:28px;display:flex;justify-content:center;flex-wrap:wrap;gap:18px}
+  .dressChoice{min-width:155px;min-height:175px;padding:14px 16px;border-radius:28px;background:rgba(255,255,255,.94);box-shadow:0 6px 0 rgba(58,45,74,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:28px;font-weight:700;border:4px solid transparent}
+  .dressChoice img{width:110px;height:92px;object-fit:contain;display:block}
+  .dressChoice.on,.dressChoice[aria-pressed="true"]{background:#f2eafb;border-color:var(--purple-d)}
+
+  /* ---------- nursery ---------- */
+  #nursery .phrase .words{font-size:48px}
+  #nurseryStars{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+  #nurseryBaby{position:absolute;left:0;right:0;bottom:165px;margin:0 auto;width:fit-content;height:380px;z-index:3}
+  #nurseryBaby img.kit{height:100%;width:auto;display:block}
+  #nurseryBlanket{position:absolute;left:50%;bottom:-8%;width:118%;height:auto;transform:translateX(-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(38,24,62,.25))}
+  #nurseryZzz{position:absolute;right:-12%;top:-4%;font-size:48px;font-weight:700;color:#7d6aa8;text-shadow:0 2px 6px rgba(255,255,255,.85);z-index:4;animation:zz 2.4s ease-in-out infinite}
+  #nurseryTools{position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:22px;z-index:4}
+  #nurseryTools .big-btn{font-size:32px;min-height:82px;padding:.35em 1em}
+
+  /* ---------- garden ---------- */
+  #garden .phrase .words{font-size:48px}
+  #gardenFlies{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+  #gardenFlies .gardenFly{pointer-events:auto;cursor:pointer}
+  #gardenBaby{position:absolute;left:0;right:0;bottom:160px;margin:0 auto;width:fit-content;height:390px;cursor:pointer;z-index:3}
+  #gardenBaby img.kit{height:100%;width:auto;display:block}
+  #gardenBrushFx{position:absolute;left:50%;top:22%;width:120px;height:auto;transform:translate(-50%,-50%);z-index:4;pointer-events:none;animation:brushSweep .7s ease-in-out infinite alternate}
+  @keyframes brushSweep{0%{transform:translate(-72%,-50%) rotate(-18deg)}100%{transform:translate(-28%,-50%) rotate(12deg)}}
+  #gardenFx{position:absolute;inset:-30px;pointer-events:none;z-index:4}
+  #gardenTools{position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:22px;z-index:5}
+  #gardenTools .big-btn{font-size:32px;min-height:82px;padding:.35em 1em}
+
+  @media (prefers-reduced-motion:reduce){
+    #bath.free-play .bub{animation-name:soft-bubbles}
+    #bath.free-play .pot img,#bath.free-play #water{transition:none}
+    #bath.free-play .pot.tip img{transform:none}
+    .duckBasket.open .basketCover,#cwrap,.toyBtn,.castleCard{transition:none}
+    .bounce,.wobble,.pop,.heartFloat,#zzz,#nurseryZzz,#gardenBrushFx,.word.said{animation:none !important}
+  }
+
+  /* ---------- overlays ---------- */
+  #over{position:absolute;inset:0;background:rgba(253,243,255,.93);display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:20;text-align:center}
+  #over.on{display:flex}
+  #overWords{font-size:58px;max-width:1000px}
+  #overArt{position:relative;height:330px;width:fit-content;margin:0 auto}
+  #overArt img.kit{height:100%;width:auto;display:block}
+  #settings{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(58,45,74,.35);z-index:30}
+  #settings.on{display:flex}
+  #settings .box{background:#fff;border-radius:28px;padding:30px 40px;display:flex;flex-direction:column;gap:18px;align-items:center;font-size:30px}
+  #settings .box button{padding:.5em 1.2em;border-radius:999px;font-size:30px;background:#f1ebfb;min-width:420px}
+  #settings .box #allGames{padding:.5em 1.2em;border-radius:999px;font-size:30px;background:#f1ebfb;min-width:420px;box-sizing:border-box;text-align:center;color:inherit;text-decoration:none}
+  #settings .box button.danger{background:#ffe0e6}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section id="egg" class="screen">
+    <div id="eggText" class="card words"></div>
+    <fieldset id="eggChoices" hidden>
+      <legend class="card">Choose an egg</legend>
+      <div id="eggOptions"></div>
+    </fieldset>
+    <button id="eggBox" type="button" aria-label="Tap to hatch the egg"><img alt=""><svg viewBox="0 0 402 549" id="cracks" aria-hidden="true"></svg></button>
+    <div id="hatchling"><img class="kit" alt=""></div>
+    <div id="namePanel" class="card">
+      <div id="nameAsk" class="words"></div>
+      <input id="nameInput" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="name">
+      <div id="nameSugg"></div>
+      <button id="nameOk" class="big-btn">OK!</button>
+    </div>
+  </section>
+
+  <section id="home" class="screen">
+    <div id="nameTag" class="card"></div>
+    <div id="hearts" class="card"></div>
+    <button class="round" id="gear" aria-label="Grown-ups">⚙️</button>
+    <div id="needCard" class="card">
+      <div id="needWords" class="words"></div>
+      <button id="needGo" class="big-btn"></button>
+    </div>
+    <div id="cwrap"><img class="kit" id="kit" alt=""><div id="mudHome"></div><div id="zzz">z z z</div><img id="snack" alt=""></div>
+    <div id="friends"></div>
+    <div id="friendNote" class="card" hidden></div>
+    <div id="msg" class="card words"></div>
+    <fieldset id="playLeft" aria-label="More places">
+      <button id="dressPlay" class="card" type="button">🎀 Dress Up</button>
+      <button id="nurseryPlay" class="card" type="button">🌙 Nursery</button>
+      <button id="gardenPlay" class="card" type="button">🌸 Garden</button>
+    </fieldset>
+    <fieldset id="playOptions" aria-label="Play">
+      <button id="bubblePlay" class="card" type="button">🫧 Bubble Play</button>
+      <button id="duckPlay" class="card" type="button">🧸 Toy Room</button>
+      <button id="castlePlay" class="card" type="button">🏰 Castle</button>
+    </fieldset>
+  </section>
+
+  <section id="find" class="screen">
+    <button class="round back" id="findBack" aria-label="Back">⬅️</button>
+    <div class="phrase card" id="findCard"><div id="findWords" class="words"></div><button class="say" id="findSay" aria-label="Say it">🔊</button></div>
+    <div id="findMini"><img class="kit" id="findKit" alt=""></div>
+    <div id="scene"></div>
+  </section>
+
+  <section id="bath" class="screen">
+    <button class="round back" id="bathBack" aria-label="Back">⬅️</button>
+    <div class="phrase card" id="bathCard"><div id="bathWords" class="words" aria-atomic="true"></div><button class="say" id="bathSay" aria-label="Say it">🔊</button></div>
+    <button class="round" id="drain" aria-label="Empty the bath">🚿</button>
+    <div id="tubArea">
+      <img class="tub" src="assets/img/prop-bathtub.png" alt="">
+      <div id="water"></div>
+      <div id="bathKit"><img class="kit" id="bathKitImg" alt=""><div id="mudBath"></div></div>
+      <img class="tub" id="tubFront" src="assets/img/prop-bathtub.png" alt="">
+      <div id="bubbles"></div>
+    </div>
+    <div id="hintRow" class="card"></div>
+    <div id="pots"></div>
+  </section>
+
+  <section id="toy" class="screen" aria-label="Toy Room">
+    <button class="round back" id="toyBack" type="button" aria-label="Back to the meadow">⬅️</button>
+    <div id="toyTabs">
+      <button id="tabDuck" type="button">Duck Cup Shuffle</button>
+      <button id="tabToys" type="button">Toy Box</button>
+    </div>
+    <div id="duckMode">
+      <div class="phrase card"><div id="duckPrompt" class="words" role="status"></div><div id="duckScore" class="scorePill"></div></div>
+      <div id="duckStage" style="position:relative;width:900px;height:360px;margin:0 auto">
+        <div id="duckDistract"></div>
+        <button type="button" class="duckBasket" data-slot="0" aria-label="Left basket"><img class="basketCover" src="assets/img/prop-hide-basket.png" alt=""></button>
+        <button type="button" class="duckBasket" data-slot="1" aria-label="Middle basket"><img class="basketCover" src="assets/img/prop-hide-basket.png" alt=""></button>
+        <button type="button" class="duckBasket" data-slot="2" aria-label="Right basket"><img class="basketCover" src="assets/img/prop-hide-basket.png" alt=""></button>
+        <img id="toyDuck" src="assets/img/toy-duck.png" alt="" hidden>
+      </div>
+      <button id="duckAgain" class="big-btn" type="button" hidden>Play again</button>
+    </div>
+    <div id="toyBoxMode" hidden>
+      <div class="phrase card"><div id="toyBoxPrompt" class="words">Tap a toy to play!</div></div>
+      <div id="toyBoxBaby"><img id="toyBoxKitImg" class="kit" alt=""></div>
+      <div id="toyBoxStage">
+        <button id="toyBall" class="toyBtn card" type="button"><img src="assets/img/toy-ball.png" alt=""><span>Ball</span></button>
+        <button id="toyBear" class="toyBtn card" type="button"><img src="assets/img/toy-bear.png" alt=""><span>Teddy</span></button>
+        <button id="toyXylo" class="toyBtn card" type="button"><img src="assets/img/toy-xylophone.png" alt=""><span>Music</span></button>
+        <button id="toySqueakDuck" class="toyBtn card" type="button"><img src="assets/img/toy-duck.png" alt=""><span>Duck</span></button>
+        <div id="toyFx"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="castle" class="screen" aria-label="Castle">
+    <button class="round back" id="castleBack" type="button" aria-label="Back to the meadow">⬅️</button>
+    <div class="phrase card"><div id="castleWords" class="words"></div><div id="castleCount" class="scorePill"></div></div>
+    <div id="castleGrid"></div>
+    <div id="castlePager" hidden><button id="castlePrev" class="round" type="button" aria-label="Previous">◀️</button><span id="castlePage"></span><button id="castleNext" class="round" type="button" aria-label="Next">▶️</button></div>
+  </section>
+
+  <section id="dressup" class="screen" aria-label="Dress Up">
+    <button class="round back" id="dressBack" type="button" aria-label="Back to the meadow">⬅️</button>
+    <div class="phrase card"><div id="dressWords" class="words"></div></div>
+    <div id="dressPreview"><img id="dressKitImg" class="kit" alt=""></div>
+    <div id="dressChoices"></div>
+  </section>
+
+  <section id="nursery" class="screen" aria-label="Nursery">
+    <button class="round back" id="nurseryBack" type="button" aria-label="Back to the meadow">⬅️</button>
+    <div class="phrase card" id="nurseryCard"><div id="nurseryWords" class="words"></div><button class="say" id="nurserySay" type="button" aria-label="Say it">🔊</button></div>
+    <div id="nurseryStars"></div>
+    <div id="nurseryBaby"><img id="nurseryKitImg" class="kit" alt=""><img id="nurseryBlanket" src="assets/img/prop-blanket.png" alt="" hidden><div id="nurseryZzz" hidden>z z z</div></div>
+    <div id="nurseryTools"><button id="btnTuck" class="big-btn" type="button">🛏️ Tuck in</button><button id="btnLullaby" class="big-btn" type="button">🎵 Lullaby</button><button id="btnWake" class="big-btn" type="button">☀️ Wake up</button></div>
+  </section>
+
+  <section id="garden" class="screen" aria-label="Garden">
+    <button class="round back" id="gardenBack" type="button" aria-label="Back to the meadow">⬅️</button>
+    <div class="phrase card"><div id="gardenWords" class="words"></div></div>
+    <div id="gardenFlies"></div>
+    <div id="gardenBaby"><img id="gardenKitImg" class="kit" alt=""><img id="gardenBrushFx" src="assets/img/prop-brush.png" alt="" hidden><div id="gardenFx"></div></div>
+    <div id="gardenTools"><button id="btnBrush" class="big-btn" type="button">🪮 Brush</button><button id="btnPetals" class="big-btn" type="button">🌸 Petals</button><button id="btnButterflies" class="big-btn" type="button">🦋 Butterflies</button></div>
+  </section>
+
+  <div id="over"><div id="overArt"></div><div id="overWords" class="words"></div><button id="overBtn" class="big-btn"></button></div>
+  <div id="settings"><div class="box">
+    <b>Grown-ups</b>
+    <button id="soundBtn"></button>
+    <button id="restart" class="danger">Start over</button>
+    <a id="allGames" href="../index.html">All games</a>
+    <button id="closeSet">Close</button>
+  </div></div>
+</div>
+
+<script>
+/* ================= settings you can tweak ================= */
+const HEARTS_PER_STAGE = 3;            // care jobs before the baby grows
+const STAGES = 3;                      // 3 x 3 = 9 jobs to grow up
+const KIT_HEIGHT = [270, 330, 390];    // size at each stage
+const BABIES = {
+  kittencorn:   {label:'Kitten-corn', stages:[['normal','happy','sleepy'], ['normal','happy','sleepy'], ['normal','happy','sleepy']]},
+  puppycorn:    {label:'Puppy-corn', stages:[['normal','happy','sleepy'], ['normal','happy','sleepy'], ['normal','happy','sleepy']]},
+  dragon:       {label:'Dragon', stages:[['normal','happy','sleepy'], ['normal','happy','sleepy'], ['normal','happy','sleepy']]},
+  griffin:      {label:'Griffin', stages:[['normal','happy','sleepy'], ['normal','happy','sleepy'], ['normal','happy','sleepy']]},
+  bunnydragon:  {label:'Bunny Dragon', stages:[['normal','happy','sleepy'], ['normal','happy','sleepy'], ['normal','happy','sleepy']]},
+  butterflycorn:{label:'Butterfly-corn', stages:[['normal','happy','sleepy'], ['normal','happy','sleepy'], ['normal','happy','sleepy']]}
+};
+const KEY = 'magic-hatchery-v2';
+const IMG = 'assets/img/', SND = 'assets/snd/';
+const NAMES = ['Pip','Coco','Luna','Sunny','Bubbles','Moss','Star','Poppy'];
+
+// id = picture name; p = how it reads in a sentence; g = look-alike group
+const FOODS = [
+  {id:'red-apple',   p:'a red apple',   g:'apple'},
+  {id:'green-apple', p:'a green apple', g:'apple'},
+  {id:'red-berry',   p:'a red berry',   g:'berry'},
+  {id:'blue-berries',p:'blue berries',  g:'berry'},
+  {id:'cupcake',     p:'a cupcake',     g:'cake'},
+  {id:'pink-cake',   p:'a pink cake',   g:'cake'},
+  {id:'red-jam',     p:'red jam',       g:'red'},
+  {id:'toast',       p:'toast',         g:'yellow'},
+  {id:'cheese',      p:'cheese',        g:'yellow'},
+  {id:'carrot',      p:'a carrot',      g:''},
+  {id:'peach',       p:'a peach',       g:'apple'},
+  {id:'cherry',      p:'a cherry',      g:'berry'},
+  {id:'chips',       p:'chips',         g:'yellow'},
+  {id:'pink-shake',  p:'a pink shake',  g:'cake'}
+];
+const ACCESSORIES = [
+  { id: 'crown',   label: 'Crown',   img: 'acc-crown.png',   slot: 'head' },
+  { id: 'bow',     label: 'Bow',     img: 'acc-bow.png',     slot: 'head' },
+  { id: 'flowers', label: 'Flowers', img: 'acc-flowers.png', slot: 'head' },
+  { id: 'hat',     label: 'Hat',     img: 'acc-hat.png',     slot: 'head' },
+  { id: 'glasses', label: 'Glasses', img: 'acc-glasses.png', slot: 'eyes' }
+];
+// percentage anchors relative to sprite image aspect box (with per-stage refinement)
+const ACC_ANCHOR = {
+  kittencorn: {
+    head: { left: 53, top: 15, width: 34 },
+    eyes: { left: 53, top: 41, width: 54 },
+    stages: [
+      { head: { left: 53, top: 14, width: 34 }, eyes: { left: 53, top: 48, width: 58 } },
+      { head: { left: 53, top: 16, width: 34 }, eyes: { left: 53, top: 37, width: 56 } },
+      { head: { left: 53, top: 16, width: 32 }, eyes: { left: 53, top: 35, width: 48 } }
+    ]
+  },
+  puppycorn: {
+    head: { left: 54, top: 15, width: 33 },
+    eyes: { left: 54, top: 38, width: 52 },
+    stages: [
+      { head: { left: 53, top: 14, width: 34 }, eyes: { left: 53, top: 44, width: 56 } },
+      { head: { left: 53, top: 16, width: 34 }, eyes: { left: 53, top: 38, width: 52 } },
+      { head: { left: 58, top: 15, width: 30 }, eyes: { left: 58, top: 32, width: 46 } }
+    ]
+  },
+  dragon: {
+    head: { left: 50, top: 13, width: 30 },
+    eyes: { left: 50, top: 38, width: 50 },
+    stages: [
+      { head: { left: 50, top: 12, width: 32 }, eyes: { left: 50, top: 45, width: 58 } },
+      { head: { left: 50, top: 14, width: 30 }, eyes: { left: 50, top: 37, width: 50 } },
+      { head: { left: 50, top: 13, width: 28 }, eyes: { left: 50, top: 35, width: 46 } }
+    ]
+  },
+  griffin: {
+    head: { left: 54, top: 15, width: 31 },
+    eyes: { left: 54, top: 36, width: 48 },
+    stages: [
+      { head: { left: 55, top: 15, width: 34 }, eyes: { left: 55, top: 42, width: 54 } },
+      { head: { left: 55, top: 15, width: 32 }, eyes: { left: 55, top: 35, width: 48 } },
+      { head: { left: 53, top: 15, width: 28 }, eyes: { left: 53, top: 31, width: 42 } }
+    ]
+  },
+  bunnydragon: {
+    head: { left: 52, top: 13, width: 28 },
+    eyes: { left: 52, top: 36, width: 46 },
+    stages: [
+      { head: { left: 52, top: 12, width: 30 }, eyes: { left: 52, top: 43, width: 52 } },
+      { head: { left: 51, top: 14, width: 28 }, eyes: { left: 51, top: 35, width: 46 } },
+      { head: { left: 52, top: 14, width: 26 }, eyes: { left: 52, top: 32, width: 42 } }
+    ]
+  },
+  butterflycorn: {
+    head: { left: 50, top: 14, width: 30 },
+    eyes: { left: 50, top: 35, width: 42 },
+    stages: [
+      { head: { left: 50, top: 13, width: 32 }, eyes: { left: 50, top: 41, width: 48 } },
+      { head: { left: 50, top: 14, width: 30 }, eyes: { left: 50, top: 34, width: 42 } },
+      { head: { left: 50, top: 14, width: 28 }, eyes: { left: 50, top: 33, width: 44 } }
+    ]
+  }
+};
+// places in the fairy market where food can sit: x (centre), y (bottom), h (height)
+const SLOTS = [
+  {x:188,y:470,h:64},{x:245,y:546,h:66},{x:187,y:630,h:82},{x:340,y:594,h:80},{x:272,y:644,h:94},{x:80,y:646,h:90},
+  {x:640,y:492,h:66},{x:610,y:546,h:60},{x:515,y:580,h:76},{x:693,y:586,h:76},
+  {x:1088,y:470,h:64},{x:1022,y:548,h:64},{x:877,y:596,h:80},{x:1020,y:618,h:80},{x:936,y:648,h:92},{x:1116,y:632,h:88}
+];
+const PAINT = {red:'#ec5560', yellow:'#f7cf4a', blue:'#4a8fe2', white:'#ffffff'};
+const MIXES = {
+  'red':['red','#ec5560'], 'yellow':['yellow','#f7cf4a'], 'blue':['blue','#4a8fe2'], 'white':['white','#ffffff'],
+  'blue+red':['purple','#9b6bd6'], 'blue+yellow':['green','#5cbf6a'], 'red+yellow':['orange','#f5a04a'],
+  'red+white':['pink','#f7a1c4'], 'blue+white':['light blue','#a9d6f5'], 'white+yellow':['cream','#fbeeb0']
+};
+const BATH_TARGETS = [
+  {name:'purple', mix:['red','blue']}, {name:'green', mix:['yellow','blue']},
+  {name:'orange', mix:['red','yellow']}, {name:'pink', mix:['red','white']},
+  {name:'light blue', mix:['blue','white']}
+];
+// reading gets a little longer with each baby (level = babies already grown up)
+const HUNGRY = [
+  f => ({bubble:`I want ${f}.`,                              card:f}),
+  f => ({bubble:`I am hungry. I want ${f}.`,                 card:`I want ${f}.`}),
+  f => ({bubble:`I am so hungry! Please find me ${f}.`,      card:`Please find me ${f}.`})
+];
+const MESSY = [
+  c => ({bubble:`I want ${c} bubbles.`,                      card:`${c} bubbles`}),
+  c => ({bubble:`I am messy. I want ${c} bubbles.`,          card:`I want ${c} bubbles.`}),
+  c => ({bubble:`I am so messy! Please make ${c} bubbles.`,  card:`Please make ${c} bubbles.`})
+];
+const SLEEPY = [
+  () => ({bubble:'I am sleepy. Tuck me in.', card:'Tuck me in.'}),
+  () => ({bubble:'I am so sleepy. Please tuck me in.', card:'Please tuck me in.'}),
+  () => ({bubble:'I need a cosy nap. Please tuck me in.', card:'Please tuck me in.'})
+];
+
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const rand = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a; };
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+const mixKey = set => [...set].sort().join('+');
+function kitImg(mood, {type, stage}=S.c){
+  const {stages} = BABIES[type];
+  const artStage = Math.min(stage, stages.length-1);
+  const artMood = stages[artStage].includes(mood) ? mood : 'normal';
+  return `${IMG}${type}-${artStage+1}-${artMood}.png`;
+}
+function renderAccessory(wrapEl, babyObj){
+  if(!wrapEl) return;
+  if(wrapEl.querySelectorAll) wrapEl.querySelectorAll('.acc-overlay').forEach(el=>el.remove());
+  else if(wrapEl.children){
+    for(let i=wrapEl.children.length-1; i>=0; i--){
+      const ch = wrapEl.children[i];
+      if(ch && ch.classList && ch.classList.contains('acc-overlay')){
+        if(ch.remove) ch.remove();
+        wrapEl.children.splice(i, 1);
+      }
+    }
+  }
+  const accId = babyObj && babyObj.accessory;
+  const acc = accId && ACCESSORIES.find(a=>a.id===accId);
+  const spec = babyObj && ACC_ANCHOR[babyObj.type];
+  if(!acc || !spec) return;
+  const st = Number.isInteger(babyObj.stage) ? Math.min(STAGES-1, Math.max(0, babyObj.stage)) : STAGES-1;
+  const pos = (spec.stages && spec.stages[st] && spec.stages[st][acc.slot]) || spec[acc.slot];
+  if(!pos) return;
+  const img = document.createElement('img');
+  img.className = 'acc-overlay';
+  img.src = IMG + acc.img;
+  img.alt = '';
+  img.style.left = pos.left + '%';
+  img.style.top = pos.top + '%';
+  img.style.width = pos.width + '%';
+  img.style.transform = 'translate(-50%, -50%)';
+  wrapEl.appendChild(img);
+}
+
+function fit(){
+  const s = Math.min(innerWidth/1200, innerHeight/900);
+  $('#stage').style.transform = `scale(${s}) translate(-50%,-50%)`;
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- state ---------- */
+const validAcc = id => typeof id === 'string' && ACCESSORIES.some(a=>a.id===id) ? id : null;
+function freshState(){ return {c:null, friends:[], fed:0, bathed:0, napped:0, duckBest:0, need:null, lastFood:null, lastBath:null, sound:true}; }
+function sanitizeState(raw){
+  const base = freshState();
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  base.sound = typeof raw.sound === 'boolean' ? raw.sound : true;
+  base.fed = Number.isFinite(raw.fed) && raw.fed >= 0 ? Math.floor(raw.fed) : 0;
+  base.bathed = Number.isFinite(raw.bathed) && raw.bathed >= 0 ? Math.floor(raw.bathed) : 0;
+  base.napped = Number.isFinite(raw.napped) && raw.napped >= 0 ? Math.floor(raw.napped) : 0;
+  base.duckBest = Number.isFinite(raw.duckBest) && raw.duckBest >= 0 ? Math.floor(raw.duckBest) : 0;
+  base.lastFood = typeof raw.lastFood === 'string' && FOODS.some(f=>f.id===raw.lastFood) ? raw.lastFood : null;
+  base.lastBath = typeof raw.lastBath === 'string' && BATH_TARGETS.some(b=>b.name===raw.lastBath) ? raw.lastBath : null;
+  if(Array.isArray(raw.friends)){
+    base.friends = raw.friends
+      .filter(f => f && typeof f === 'object' && typeof f.type === 'string' && Object.prototype.hasOwnProperty.call(BABIES, f.type))
+      .map(f => ({
+        type: f.type,
+        name: typeof f.name === 'string' && f.name.trim() ? f.name.trim() : BABIES[f.type].label,
+        accessory: validAcc(f.accessory)
+      }));
+  }
+  if(raw.c && typeof raw.c === 'object' && typeof raw.c.type === 'string' && Object.prototype.hasOwnProperty.call(BABIES, raw.c.type)){
+    const stage = Number.isFinite(raw.c.stage) ? Math.min(STAGES-1, Math.max(0, Math.floor(raw.c.stage))) : 0;
+    const hearts = Number.isFinite(raw.c.hearts) ? Math.max(0, Math.floor(raw.c.hearts)) : 0;
+    base.c = {
+      type: raw.c.type,
+      label: typeof raw.c.label === 'string' && raw.c.label.trim() ? raw.c.label.trim() : BABIES[raw.c.type].label,
+      name: typeof raw.c.name === 'string' ? raw.c.name : '',
+      stage,
+      hearts,
+      accessory: validAcc(raw.c.accessory)
+    };
+  }
+  if(base.c && raw.need && typeof raw.need === 'object'){
+    if(raw.need.kind === 'food' && FOODS.some(f=>f.id===raw.need.id)) base.need = {kind:'food', id:raw.need.id};
+    else if(raw.need.kind === 'bath' && BATH_TARGETS.some(b=>b.name===raw.need.name)) base.need = {kind:'bath', name:raw.need.name};
+    else if(raw.need.kind === 'nap') base.need = {kind:'nap'};
+  }
+  return base;
+}
+let S;
+try{ S = sanitizeState(JSON.parse(localStorage.getItem(KEY))); }catch(e){ S = freshState(); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+const level = () => Math.min(S.friends.length, HUNGRY.length-1);
+function syncSoundUi(){ $('#stage').classList.toggle('muted', !S.sound); }
+
+/* ---------- sound ---------- */
+const SFX = {};
+['egg-tap','egg-hatch','kittencorn-happy','well-done','not-that-one','splash','bubbles'].forEach(n=>{
+  const a = new Audio(SND+'sfx-'+n+'.mp3'); a.preload='auto'; SFX[n]=a;
+});
+const VOL = {'egg-tap':.7,'egg-hatch':.6,'kittencorn-happy':.6,'well-done':.5,'not-that-one':.45,'splash':.5,'bubbles':.5};
+function sfx(n){
+  if(!S.sound) return;
+  try{ const a=SFX[n]; a.currentTime=0; a.volume=VOL[n]||.5; const p=a.play(); if(p) p.catch(()=>{}); }catch(e){}
+}
+let voice=null;
+function speak(t){
+  if(!S.sound) return;
+  try{
+    if(speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t); u.rate=.8; u.pitch=1.1; u.lang='en-GB';
+    if(!voice) voice = speechSynthesis.getVoices().find(v=>/en[-_]GB/i.test(v.lang)) || null;
+    if(voice) u.voice=voice;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+/* gentle nature sounds, made in code so they never repeat: breeze, birds, wind chimes */
+let actx=null, ambGain=null, ambTimer=null, ambKind=null;
+function audioStart(){
+  if(actx) return;
+  try{
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if(!Ctor) return;
+    actx = new Ctor();
+    ambGain = actx.createGain(); ambGain.gain.value = 0; ambGain.connect(actx.destination);
+    const len = actx.sampleRate*4, buf = actx.createBuffer(1,len,actx.sampleRate), d = buf.getChannelData(0);
+    let last=0; for(let i=0;i<len;i++){ last = last*.98 + (Math.random()*2-1)*.02; d[i]=last*6; }
+    for(let i=0;i<2000;i++){ const k=i/2000; d[i]=d[i]*k + d[len-2000+i]*(1-k); }
+    const src = actx.createBufferSource(); src.buffer=buf; src.loop=true; src.loopEnd=(len-2000)/actx.sampleRate;
+    const lp = actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=600;
+    const wg = actx.createGain(); wg.gain.value=.05;
+    const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value=.09; lg.gain.value=.03;
+    lfo.connect(lg).connect(wg.gain); lfo.start();
+    src.connect(lp).connect(wg).connect(ambGain); src.start();
+    setAmbience(ambKind);
+  }catch(e){ actx=null; }
+}
+function playTone(freq, dur = 0.16, type = 'sine', vol = 0.06, delay = 0){
+  if(!S.sound) return;
+  try{
+    if(!actx) audioStart();
+    if(!actx) return;
+    if(actx.state !== 'running' && actx.resume) actx.resume().catch(()=>{});
+    const t = actx.currentTime + Math.max(0, delay);
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.02, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }catch(e){}
+}
+function playSpeciesHappy(species){
+  if(!S.sound) return;
+  if(species === 'kittencorn'){ sfx('kittencorn-happy'); return; }
+  if(species === 'puppycorn'){
+    playTone(392, 0.09, 'triangle', 0.055, 0);
+    playTone(523.25, 0.11, 'sine', 0.055, 0.07);
+    playTone(440, 0.09, 'triangle', 0.05, 0.20);
+    playTone(587.33, 0.14, 'sine', 0.055, 0.27);
+  } else if(species === 'dragon'){
+    playTone(293.66, 0.28, 'triangle', 0.05, 0);
+    playTone(440, 0.30, 'triangle', 0.045, 0.06);
+    playTone(587.33, 0.34, 'sine', 0.05, 0.12);
+    playTone(739.99, 0.36, 'sine', 0.04, 0.18);
+  } else if(species === 'griffin'){
+    playTone(1046.5, 0.08, 'sine', 0.045, 0);
+    playTone(1318.5, 0.08, 'sine', 0.05, 0.08);
+    playTone(1174.66, 0.08, 'sine', 0.045, 0.16);
+    playTone(1567.98, 0.14, 'sine', 0.05, 0.24);
+  } else if(species === 'bunnydragon'){
+    playTone(523.25, 0.10, 'sine', 0.055, 0);
+    playTone(659.25, 0.10, 'sine', 0.055, 0.11);
+    playTone(783.99, 0.16, 'triangle', 0.055, 0.22);
+  } else if(species === 'butterflycorn'){
+    playTone(880, 0.22, 'sine', 0.04, 0);
+    playTone(1174.66, 0.24, 'sine', 0.04, 0.09);
+    playTone(1318.51, 0.26, 'sine', 0.04, 0.18);
+    playTone(1760, 0.32, 'sine', 0.035, 0.27);
+  }
+}
+function chirp(){
+  const t0=actx.currentTime, n=2+Math.floor(Math.random()*3), base=2200+Math.random()*1400;
+  for(let i=0;i<n;i++){
+    const o=actx.createOscillator(), g=actx.createGain(), t=t0+i*.13;
+    o.frequency.setValueAtTime(base,t); o.frequency.linearRampToValueAtTime(base*1.35,t+.05); o.frequency.linearRampToValueAtTime(base*1.1,t+.1);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.035,t+.02); g.gain.linearRampToValueAtTime(0,t+.1);
+    o.connect(g).connect(ambGain); o.start(t); o.stop(t+.12);
+  }
+}
+function chime(){
+  const notes=[880,988,1175,1319,1568,1760], t0=actx.currentTime, n=1+Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++){
+    const o=actx.createOscillator(), g=actx.createGain(), t=t0+i*(.18+Math.random()*.2);
+    o.frequency.value=rand(notes);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.03,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+1.8);
+    o.connect(g).connect(ambGain); o.start(t); o.stop(t+1.9);
+  }
+}
+function setAmbience(kind){
+  ambKind = kind; clearTimeout(ambTimer);
+  if(!actx) return;
+  const on = S.sound && kind;
+  ambGain.gain.cancelScheduledValues(actx.currentTime);
+  ambGain.gain.linearRampToValueAtTime(on?1:0, actx.currentTime+.8);
+  if(!on) return;
+  const tick = () => {
+    if(actx.state==='running'){ if(kind==='market' && Math.random()<.6) chime(); else chirp(); }
+    ambTimer = setTimeout(tick, 2500+Math.random()*4500);
+  };
+  ambTimer = setTimeout(tick, 1200);
+}
+function primeSfx(){
+  if(!S.sound) return;
+  for(const a of Object.values(SFX)){
+    if(!a || a._primed || typeof a.pause !== 'function') continue;
+    a._primed = true;
+    try{
+      a.muted = true;
+      const p = a.play();
+      if(p && typeof p.then === 'function'){
+        p.then(()=>{ try{ a.pause(); a.currentTime = 0; }catch(e){} a.muted = false; })
+         .catch(()=>{ a.muted = false; a._primed = false; });
+      } else {
+        try{ a.pause(); a.currentTime = 0; }catch(e){}
+        a.muted = false;
+      }
+    }catch(e){ a.muted = false; a._primed = false; }
+  }
+}
+function unlockAudio(e){
+  audioStart();
+  if(actx && actx.state !== 'running' && actx.resume) actx.resume().catch(()=>{});
+  if(!e || e.type === 'touchend' || e.type === 'click') primeSfx();
+}
+addEventListener('pointerdown', unlockAudio, true);
+addEventListener('touchend', unlockAudio, true);
+addEventListener('click', unlockAudio, true);
+document.addEventListener('visibilitychange', ()=>{ if(!actx) return; document.hidden ? actx.suspend() : (actx.state !== 'running' && actx.resume && actx.resume().catch(()=>{})); });
+
+/* ---------- words ---------- */
+function setWords(el, text){
+  el.innerHTML='';
+  text.split(' ').forEach(w=>{
+    const s=document.createElement('span'); s.className='word'; s.textContent=w;
+    s.addEventListener('click',e=>{
+      if(!S.sound || !el.closest('.canHear')) return;            // she only hears a word after trying (when sound is on)
+      e.stopPropagation(); speak(w.replace(/[^A-Za-z'-]/g,''));
+      s.classList.remove('said'); void s.offsetWidth; s.classList.add('said');
+    });
+    el.appendChild(s);
+  });
+}
+function mud(el, on){
+  el.innerHTML='';
+  if(!on) return;
+  [[26,30,15,9],[60,58,13,8],[36,74,17,9],[68,28,9,6],[18,60,10,7],[52,86,12,6]].forEach(([l,t,w,h])=>{
+    const d=document.createElement('div'); d.className='mud';
+    d.style.cssText=`left:${l}%;top:${t}%;width:${w}%;height:${h}%`; el.appendChild(d);
+  });
+}
+let SCREEN_AMBIENCE = {egg:'meadow', home:'meadow', find:'market', bath:null, toy:null};
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id));
+  setAmbience(SCREEN_AMBIENCE[id] ?? null);
+}
+
+/* ================= egg and hatching ================= */
+const CRACKS = ['M120 300 L165 262 L196 306 L236 268','M236 268 L280 312 L322 276','M322 276 L352 304 M150 420 L190 384 L228 422 L262 392'];
+const eggImg = type => `${IMG}egg-${type}.png`;
+let taps=0;
+let eggType='kittencorn';
+$('#eggOptions').innerHTML = Object.entries(BABIES).map(([type, baby])=>`
+  <label class="egg-choice">
+    <input type="radio" name="egg-choice" value="${type}">
+    <span class="card"><img src="${eggImg(type)}" alt=""><span>${baby.label}</span></span>
+  </label>`).join('');
+$('#eggOptions').addEventListener('change', event=>selectEgg(event.target.value));
+function selectEgg(type){
+  eggType=type;
+  taps=0;
+  $('#eggBox').classList.remove('wobble');
+  $('#eggBox').setAttribute('aria-label', `Tap to hatch the ${BABIES[type].label} egg`);
+  $('#eggBox img').src=eggImg(type);
+  $('#cracks').innerHTML='';
+}
+function startEgg(){
+  const raised = new Set(S.friends.map(friend=>friend.type));
+  const next = Object.keys(BABIES).find(type=>!raised.has(type)) || 'kittencorn';
+  $(`#eggOptions input[value="${next}"]`).checked=true;
+  selectEgg(next);
+  $('#namePanel').style.display='none'; $('#hatchling').style.display='none';
+  $('#eggChoices').hidden=false; $('#eggBox').hidden=false; $('#eggText').style.display='';
+  setWords($('#eggText'), 'Tap the egg!');
+  show('egg');
+}
+$('#eggBox').addEventListener('click', ()=>{
+  if(S.c) return;
+  taps++;
+  const box=$('#eggBox');
+  if(taps<4){
+    sfx('egg-tap');
+    $('#cracks').innerHTML = CRACKS.slice(0,taps).map(d=>`<path d="${d}" stroke="#6b5578" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+    box.classList.remove('wobble'); void box.offsetWidth; box.classList.add('wobble');
+  } else hatch();
+});
+function hatch(){
+  S.c = {type:eggType, label:BABIES[eggType].label, name:'', stage:0, hearts:0, accessory:null}; save();
+  sfx('egg-hatch');
+  showHatchling();
+  $('#hatchling').classList.add('pop');
+  setWords($('#eggText'), 'Hello!');
+  setTimeout(()=>{ if(S.c) playSpeciesHappy(S.c.type); }, 900);
+  setTimeout(askName, 2200);
+}
+function showHatchling(){
+  $('#eggBox').hidden=true;
+  $('#eggChoices').hidden=true;
+  $('#hatchling img').src=kitImg('happy');
+  renderAccessory($('#hatchling'), S.c);
+  $('#hatchling').classList.remove('pop');
+  $('#hatchling').style.display='block';
+}
+function askName(){
+  $('#eggText').style.display='none';
+  $('#namePanel').style.display='flex';
+  setWords($('#nameAsk'), `I am a ${S.c.label}. What is my name?`);
+  const inp=$('#nameInput'); inp.value='';
+  const used=new Set(S.friends.map(f=>f.name));
+  const sugg=$('#nameSugg'); sugg.innerHTML='';
+  const unused=NAMES.filter(n=>!used.has(n));
+  const pool=unused.length>=4 ? shuffle(unused) : [...shuffle(unused), ...shuffle(NAMES.filter(n=>used.has(n)))];
+  pool.slice(0,4).forEach(n=>{
+    const b=document.createElement('button'); b.textContent=n; b.onclick=()=>{ inp.value=n; };
+    sugg.appendChild(b);
+  });
+}
+function submitName(){
+  if(!S.c) return;
+  const n = $('#nameInput').value.trim() || rand(NAMES);
+  S.c.name = n.charAt(0).toUpperCase()+n.slice(1);
+  $('#nameInput').blur(); save(); goHome();
+}
+$('#nameOk').addEventListener('click', submitName);
+$('#nameInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ e.preventDefault(); submitName(); }
+});
+
+/* ================= home ================= */
+let needTimer=null, dozeTimer=null, friendNoteTimer=null, mood='normal', busy=false;
+function setHomeBusy(on){
+  busy = !!on;
+  $('#playLeft').disabled = $('#playOptions').disabled = $('#gear').disabled = busy;
+}
+function drawKit(m){
+  let next = m || mood;
+  if((!m || m === 'normal') && S.need && S.need.kind === 'nap') next = 'sleepy';
+  mood = next;
+  $('#kit').src = kitImg(mood);
+  $('#cwrap').style.height = KIT_HEIGHT[S.c.stage]+'px';
+  mud($('#mudHome'), !!(S.need && S.need.kind==='bath'));
+  $('#zzz').style.display = mood==='sleepy' ? 'block' : 'none';
+  renderAccessory($('#cwrap'), S.c);
+}
+function drawHearts(){
+  $('#hearts').innerHTML = Array.from({length:HEARTS_PER_STAGE},(_,i)=>`<span class="h ${i<S.c.hearts?'full':''}">♥</span>`).join('');
+}
+function drawFriends(){
+  const f=$('#friends'); f.innerHTML='';
+  const note=$('#friendNote');
+  if(note){ note.hidden=true; clearTimeout(friendNoteTimer); }
+  S.friends.slice(-5).forEach(fr=>{
+    const d=document.createElement('div'); d.className='f';
+    d.innerHTML=`<img class="kit" src="${kitImg('happy',{type:fr.type, stage:STAGES-1})}" alt="">`;
+    renderAccessory(d, {type:fr.type, stage:STAGES-1, accessory:fr.accessory || null});
+    d.onclick=()=>{
+      d.classList.remove('bounce'); void d.offsetWidth; d.classList.add('bounce');
+      playSpeciesHappy(fr.type);
+      if(note){
+        note.textContent=`${fr.name} ♥`;
+        const cx = 18 + (d.offsetLeft || 0) + ((d.offsetWidth || 84) / 2);
+        note.style.left = Math.max(84, cx) + 'px';
+        note.hidden = false;
+        clearTimeout(friendNoteTimer);
+        friendNoteTimer = setTimeout(()=>{ note.hidden = true; }, 2200);
+      }
+    };
+    f.appendChild(d);
+  });
+}
+function goHome(){
+  show('home');
+  $('#nameTag').textContent = S.c.name;
+  drawHearts(); drawFriends(); drawKit('normal');
+  if(S.c.hearts >= HEARTS_PER_STAGE){
+    $('#needCard').classList.remove('on');
+    if(!busy){
+      setHomeBusy(true);
+      grow().finally(()=>{ setHomeBusy(false); });
+    }
+    return;
+  }
+  if(!busy) setHomeBusy(false);
+  if(S.need) showNeed();
+  else { $('#needCard').classList.remove('on'); setWords($('#msg'), `${S.c.name} is happy.`); scheduleNeed(2200); }
+}
+function scheduleNeed(ms){ clearTimeout(needTimer); needTimer=setTimeout(makeNeed, ms); }
+function makeNeed(){
+  if(!$('#home').classList.contains('on') || S.need || !S.c) return;
+  let kind;
+  if(S.fed + S.bathed === 0) kind = 'food';
+  else if(S.fed > 0 && S.bathed === 0 && S.fed >= 2) kind = 'bath';
+  else if(S.fed > 0 && S.bathed > 0){
+    const r = Math.random();
+    kind = r < 0.2 ? 'nap' : (r < 0.65 ? 'food' : 'bath');
+  } else {
+    kind = Math.random() < .6 ? 'food' : 'bath';
+  }
+  if(kind==='food'){
+    const f = rand(FOODS.filter(x=>x.id!==S.lastFood));
+    S.need = {kind, id:f.id}; S.lastFood=f.id;
+  } else if(kind==='bath'){
+    const t = rand(BATH_TARGETS.filter(x=>x.name!==S.lastBath));
+    S.need = {kind, name:t.name}; S.lastBath=t.name;
+  } else {
+    S.need = {kind:'nap'};
+  }
+  save(); showNeed();
+}
+function needText(){
+  const n=S.need;
+  if(!n) return {bubble:'', card:''};
+  if(n.kind==='food') return HUNGRY[level()](FOODS.find(f=>f.id===n.id).p);
+  if(n.kind==='bath') return MESSY[level()](n.name);
+  return SLEEPY[level()]();
+}
+function showNeed(){
+  const n=S.need;
+  drawKit('normal');
+  setWords($('#needWords'), needText().bubble);
+  $('#needGo').textContent = n.kind==='food' ? '🔍 Find it' : n.kind==='bath' ? '🫧 Bath time' : '🌙 Nursery';
+  $('#needCard').classList.add('on');
+  resetDoze();
+}
+function resetDoze(){
+  clearTimeout(dozeTimer);
+  dozeTimer = setTimeout(()=>{ if($('#home').classList.contains('on') && S.c && mood==='normal') drawKit('sleepy'); }, 45000);
+}
+let lastPet=0, petTimer=null;
+$('#cwrap').addEventListener('click', ()=>{
+  if(!S.c || busy) return;
+  const w=$('#cwrap'); w.classList.remove('bounce'); void w.offsetWidth; w.classList.add('bounce');
+  drawKit('happy'); floatHeart();
+  if(Date.now()-lastPet>4000){ playSpeciesHappy(S.c.type); lastPet=Date.now(); }
+  clearTimeout(petTimer);
+  petTimer = setTimeout(()=>{ if(S.c && mood==='happy' && !busy) drawKit('normal'); }, 1000);
+  resetDoze();
+});
+function floatHeart(parentEl = $('#home'), x, y){
+  const parent = parentEl || $('#home');
+  const isHome = parent === $('#home');
+  const h=document.createElement('div'); h.className='heartFloat'; h.textContent='♥';
+  const leftPx = Number.isFinite(x) ? x : isHome ? (520+Math.random()*160) : ((parent.clientWidth || 300)*(.35+Math.random()*.3));
+  const topPx = Number.isFinite(y) ? y : isHome ? (900-86-KIT_HEIGHT[S.c ? S.c.stage : 0]*.8) : ((parent.clientHeight || 300)*.25);
+  h.style.left=leftPx+'px'; h.style.top=topPx+'px';
+  parent.appendChild(h); setTimeout(()=>h.remove(),1700);
+}
+async function careDone(kind, foodId){
+  setHomeBusy(true);
+  show('home'); $('#needCard').classList.remove('on');
+  S.need=null;
+  if(kind==='food'){
+    S.fed++;
+    const sn=$('#snack'); sn.src=IMG+'food-'+foodId+'.png'; sn.style.opacity=1; sn.style.transform='translate(-50%,-50%) scale(1)';
+    drawKit('normal'); setWords($('#msg'), 'Yum yum yum!');
+    for(let i=0;i<3;i++){
+      const w=$('#cwrap'); w.classList.remove('bounce'); void w.offsetWidth; w.classList.add('bounce');
+      await wait(380); sn.style.transform=`translate(-50%,-50%) scale(${.7-i*.28})`; await wait(260);
+    }
+    sn.style.opacity=0;
+    setWords($('#msg'), `${S.c.name} is happy!`);
+  } else if(kind==='bath'){
+    S.bathed++;
+    setWords($('#msg'), `${S.c.name} is clean!`);
+  } else if(kind==='nap'){
+    S.napped++;
+    setWords($('#msg'), `${S.c.name} had a lovely nap!`);
+  }
+  drawKit('happy');
+  playSpeciesHappy(S.c.type);
+  floatHeart(); setTimeout(()=>floatHeart(),300); setTimeout(()=>floatHeart(),600);
+  S.c.hearts++; drawHearts(); save();
+  await wait(2000);
+  if(S.c.hearts >= HEARTS_PER_STAGE) await grow();
+  else { drawKit('normal'); scheduleNeed(1500); }
+  setHomeBusy(false);
+}
+async function grow(){
+  S.c.hearts=0;
+  if(S.c.stage >= STAGES-1){ save(); return grownUp(); }
+  S.c.stage++; save();
+  drawKit('happy'); drawHearts(); sfx('well-done');
+  setWords($('#msg'), `${S.c.name} got bigger!`);
+  await wait(2800);
+  drawKit('normal'); scheduleNeed(1200);
+}
+function grownUp(){
+  const c=S.c;
+  S.friends.push({type:c.type, name:c.name, accessory:c.accessory || null});
+  S.c=null; S.need=null; save();
+  $('#overArt').innerHTML=`<img class="kit" src="${kitImg('happy', c)}" alt="">`;
+  renderAccessory($('#overArt'), c);
+  setWords($('#overWords'), `${c.name} is all grown up! Look! A new egg!`);
+  $('#overBtn').textContent='🥚 Go';
+  $('#over').classList.add('on'); sfx('well-done');
+}
+$('#overBtn').addEventListener('click', ()=>{ $('#over').classList.remove('on'); startEgg(); });
+
+/* ================= find the food in the fairy market ================= */
+let misses=0, findItems=[];
+function startFind(){
+  const food = FOODS.find(f=>f.id===S.need.id);
+  show('find'); misses=0;
+  $('#findBack').disabled = false;
+  $('#findCard').classList.remove('canHear');
+  setWords($('#findWords'), needText().card);
+  $('#findKit').src = kitImg('normal');
+  renderAccessory($('#findMini'), S.c);
+  const n = Math.min(6 + S.friends.length*2 + Math.floor(S.fed/2), FOODS.length);
+  const others = FOODS.filter(f=>f!==food);
+  const alike = shuffle(others.filter(f=>food.g && f.g===food.g));
+  const rest  = shuffle(others.filter(f=>!(food.g && f.g===food.g)));
+  findItems = shuffle([food, ...[...alike, ...rest].slice(0,n-1)]);
+  // spread across the three stalls
+  const slots = shuffle(SLOTS.slice()).slice(0, findItems.length);
+  const sc=$('#scene'); sc.innerHTML='';
+  findItems.forEach((it,i)=>{
+    const s=slots[i], el=document.createElement('div'); el.className='item';
+    el.style.cssText=`left:${s.x}px;top:${s.y}px;height:${s.h+18}px;z-index:${s.y}`;
+    el.innerHTML=`<img src="${IMG}food-${it.id}.png" alt="">`;
+    el.addEventListener('click', ()=>tapItem(el, it, food));
+    sc.appendChild(el); it.el=el;
+  });
+}
+function tapItem(el, it, food){
+  if($('#findBack').disabled) return;
+  if(it===food){
+    $('#findBack').disabled = true;
+    el.classList.add('got'); sfx('well-done');
+    $('#findKit').src = kitImg('happy');
+    setTimeout(()=>careDone('food', it.id), 900);
+  } else {
+    sfx('not-that-one');
+    el.classList.remove('no'); void el.offsetWidth; el.classList.add('no');
+    misses++;
+    if(S.sound) $('#findCard').classList.add('canHear');       // after one wrong tap she may hear the words (when sound is on)
+    if(misses===3) food.el.classList.add('hint');
+  }
+}
+$('#findSay').addEventListener('click', ()=>speak(needText().card));
+$('#findBack').addEventListener('click', goHome);
+
+/* ================= bath time and bubble play ================= */
+const poured=new Set();
+let bathBusy=false;
+let bathVisit=0, bubblePlay=false;
+(function tubFront(){            // the front of the tub is drawn again on top, so the baby sits inside it
+  const pts=[]; for(let x=30;x<=610;x+=29){ const y=66+36*Math.sqrt(Math.max(0,1-((x-320)/290)**2)); pts.push(`${(x/6.4).toFixed(1)}% ${(y/3.46).toFixed(1)}%`); }
+  $('#tubFront').style.clipPath = `polygon(0% 19%, ${pts.join(', ')}, 100% 19%, 100% 100%, 0% 100%)`;
+})();
+function startBath({play=false}={}){
+  clearTimeout(dozeTimer);
+  bathVisit++;
+  bubblePlay=play;
+  $('#bath').classList.toggle('free-play', play);
+  $('#bathBack').disabled = false;
+  $('#bathCard').classList.remove('canHear');
+  $('#bathWords').setAttribute('aria-live', play ? 'polite' : 'off');
+  $('#bathKitImg').src = kitImg(play ? 'happy' : 'normal'); mud($('#mudBath'), !play);
+  renderAccessory($('#bathKit'), S.c);
+  $('#bubbles').innerHTML=''; $('#hintRow').classList.remove('on');
+  bathBusy=false;
+  drain();
+  const pots=$('#pots'); pots.innerHTML='';
+  Object.keys(PAINT).forEach(name=>{
+    const b=document.createElement('button'); b.className='pot';
+    b.innerHTML=`<img src="${IMG}prop-paint-${name}.png" alt=""><span>${name}</span>`;
+    b.onclick=()=>pour(name,b);
+    pots.appendChild(b);
+  });
+  if(!play){
+    setWords($('#bathWords'), needText().card);
+    const t = BATH_TARGETS.find(b=>b.name===S.need.name);
+    const dot = c => `<span class="dot" style="background:${c}"></span>`;
+    $('#hintRow').innerHTML = `<span class="col">${dot(PAINT[t.mix[0]])}${t.mix[0]}</span>+<span class="col">${dot(PAINT[t.mix[1]])}${t.mix[1]}</span>=<span class="col">${dot(MIXES[mixKey(t.mix)][1])}${t.name}</span>`;
+  }
+  show('bath');
+  if(play) $('#bathBack').focus({preventScroll:true});
+}
+function bubbles(color, count){
+  const box=$('#bubbles');
+  for(let i=0;i<count;i++){
+    const b=document.createElement('div'); b.className='bub';
+    const size=22+Math.random()*44;
+    b.style.width=b.style.height=size+'px';
+    b.style.left=(22+Math.random()*56)+'%';
+    b.style.background=`radial-gradient(circle at 35% 30%, #fff 0 18%, ${color} 62%)`;
+    b.style.animationDuration=(2.2+Math.random()*1.8)+'s';
+    b.style.animationDelay=(Math.random()*1.2)+'s';
+    box.appendChild(b); setTimeout(()=>b.remove(), 5200);
+  }
+}
+async function pour(name, btn){
+  if(!bubblePlay && (bathBusy || poured.size>=2 || poured.has(name))) return;
+  btn.classList.add('tip'); setTimeout(()=>btn.classList.remove('tip'), 450);
+  if(bubblePlay && poured.size>=2) poured.clear();
+  poured.add(name);
+  const [mixName, hex] = MIXES[mixKey(poured)];
+  $('#water').style.background = hex;
+  if(bubblePlay){
+    $('#bubbles').replaceChildren();
+    bubbles(hex, 6);
+    setWords($('#bathWords'), `${mixName[0].toUpperCase()}${mixName.slice(1)} bubbles!`);
+    return;
+  }
+  sfx('splash');
+  const t = BATH_TARGETS.find(b=>b.name===S.need.name);
+  if(mixKey(poured)===mixKey(t.mix)){
+    bathBusy=true;
+    $('#bathBack').disabled = true;
+    await wait(700);
+    bubbles(hex, 28); sfx('bubbles');
+    $('#bathKitImg').src = kitImg('happy'); mud($('#mudBath'), false);
+    setWords($('#bathWords'), 'Splish splash!');
+    setTimeout(()=>sfx('well-done'), 900);
+    await wait(3400);
+    careDone('bath');
+  } else if(poured.size===2){
+    const visit = bathVisit;
+    bathBusy=true;
+    await wait(700);
+    if(visit!==bathVisit) return;
+    sfx('not-that-one'); bubbles(hex, 8);
+    setWords($('#bathWords'), `Oops! That is ${mixName}.`);
+    await wait(2600);
+    if(visit!==bathVisit) return;
+    drain();
+    setWords($('#bathWords'), needText().card);
+    if(S.sound) $('#bathCard').classList.add('canHear');       // after one wrong try: words can be heard (when sound is on), and the helper shows
+    $('#hintRow').classList.add('on');
+    bathBusy=false;
+  }
+}
+function drain(){
+  poured.clear(); $('#water').style.background='#dff1fb';
+  if(bubblePlay){
+    $('#bubbles').replaceChildren();
+    setWords($('#bathWords'), 'Tap a colour!');
+  }
+}
+$('#bubblePlay').addEventListener('click', ()=>{ if(S.c && !busy) startBath({play:true}); });
+$('#drain').addEventListener('click', ()=>{ if(!bathBusy) drain(); });
+$('#bathSay').addEventListener('click', ()=>speak(needText().card));
+$('#bathBack').addEventListener('click', ()=>{
+  bathVisit++;
+  goHome();
+  if(bubblePlay) $('#bubblePlay').focus({preventScroll:true});
+});
+
+/* ================= grown-ups ================= */
+function drawSoundBtn(){ $('#soundBtn').textContent = S.sound ? 'Sound: on' : 'Sound: off'; }
+$('#gear').addEventListener('click', ()=>{ $('#restart').textContent='Start over'; $('#restart').dataset.sure=''; drawSoundBtn(); $('#settings').classList.add('on'); });
+$('#closeSet').addEventListener('click', ()=>$('#settings').classList.remove('on'));
+$('#soundBtn').addEventListener('click', ()=>{ S.sound=!S.sound; save(); drawSoundBtn(); syncSoundUi(); setAmbience(ambKind); });
+$('#restart').addEventListener('click', e=>{
+  if(e.target.dataset.sure!=='1'){ e.target.dataset.sure='1'; e.target.textContent='Tap again to start over'; return; }
+  const snd=S.sound; S=freshState(); S.sound=snd; save(); clearTimeout(needTimer); clearTimeout(dozeTimer); clearTimeout(petTimer); clearTimeout(friendNoteTimer);
+  if(window.Hatchery && window.Hatchery.rooms && window.Hatchery.rooms.toy && window.Hatchery.rooms.toy.reset) window.Hatchery.rooms.toy.reset();
+  $('#settings').classList.remove('on'); startEgg();
+});
+
+/* ================= go & shared API ================= */
+syncSoundUi();
+['bg-nest.jpg','bg-meadow.jpg','bg-market.jpg','bg-bath.jpg', ...BABIES.kittencorn.stages[0].map(m=>`kittencorn-1-${m}.png`),
+ ...FOODS.map(f=>'food-'+f.id+'.png')].forEach(f=>{ const i=new Image(); i.src=IMG+f; });
+
+window.Hatchery = {
+  getState: () => S,
+  save, BABIES, STAGES, FOODS, ACCESSORIES, IMG, SND,
+  $, rand, shuffle, wait, kitImg, renderAccessory,
+  show, goHome,
+  clearDoze: () => clearTimeout(dozeTimer),
+  isBusy: () => busy,
+  needText, careDone,
+  sfx, playTone, playSpeciesHappy, speak, setWords,
+  floatHeart,
+  rooms: {}
+};
+</script>
+<script src="js/toyroom.js"></script>
+<script src="js/castle.js"></script>
+<script src="js/dressup.js"></script>
+<script src="js/nursery.js"></script>
+<script src="js/garden.js"></script>
+<script>
+/* ================= room wiring, test hooks & boot ================= */
+SCREEN_AMBIENCE = { egg:'meadow', home:'meadow', find:'market', bath:null, toy:null, castle:'meadow', dressup:'meadow', nursery:null, garden:'meadow' };
+
+$('#duckPlay').addEventListener('click', ()=>{ if(S.c && !busy) Hatchery.rooms.toy?.open(); });
+$('#castlePlay').addEventListener('click', ()=>{ if(S.c && !busy) Hatchery.rooms.castle?.open(); });
+$('#dressPlay').addEventListener('click', ()=>{ if(S.c && !busy) Hatchery.rooms.dressup?.open(); });
+$('#nurseryPlay').addEventListener('click', ()=>{ if(S.c && !busy) Hatchery.rooms.nursery?.open({ care: false }); });
+$('#gardenPlay').addEventListener('click', ()=>{ if(S.c && !busy) Hatchery.rooms.garden?.open(); });
+
+$('#needGo').addEventListener('click', ()=>{
+  if(!S.c || !S.need || busy) return;
+  clearTimeout(dozeTimer);
+  if(S.need.kind === 'food') startFind();
+  else if(S.need.kind === 'bath') startBath();
+  else if(S.need.kind === 'nap') Hatchery.rooms.nursery?.open({ care: true });
+});
+
+if(window.__HATCHERY_ENABLE_TEST_HOOKS){
+  window.__HATCHERY_TEST = {
+    getState: () => S,
+    setBusy: (v) => { setHomeBusy(v); },
+    sanitizeState, askName, goHome, startBath, pour, startFind, tapItem,
+    careDone, grownUp, makeNeed, needText,
+    FOODS, ACCESSORIES, NAMES, HEARTS_PER_STAGE,
+    rooms: window.Hatchery.rooms
+  };
+}
+if(!S.c) startEgg();
+else if(S.c.name) goHome();
+else { show('egg'); showHatchling(); askName(); }
+try{ if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}
+</script>
+</body>
+</html>
