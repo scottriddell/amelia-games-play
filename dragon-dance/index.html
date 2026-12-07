@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c153b">
+<title>Dragon Dance</title>
+<style>
+:root{color-scheme:dark;--ink:#fff3fa;--quiet:#d6c6ee;--gold:#ffdb86;--sky:#1c153b;font-family:"Trebuchet MS",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 50% 12%,#3d2860 0%,var(--sky) 66%);min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:650px;margin:auto;padding:16px clamp(14px,4vw,30px) 24px}
+a{display:inline-flex;align-items:center;min-height:44px;color:var(--quiet);font-weight:bold;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid white;outline-offset:4px}
+header{text-align:center;margin:0 0 13px}
+h1{margin:0;font-size:clamp(2.4rem,9vw,4rem);letter-spacing:-.06em;line-height:1.02;color:var(--gold)}
+header p{margin:6px 0 0;color:var(--quiet)}
+.stage{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;height:clamp(232px,46vw,350px);border:2px solid #8c66b7;border-radius:30px;background:radial-gradient(ellipse at 50% 100%,#aa63ae 0%,#66418b 28%,#342458 74%);box-shadow:0 8px 0 #140e2b}
+.stage::before{content:"";position:absolute;inset:0 18%;background:linear-gradient(#ffdb862b,#fff0ac56);clip-path:polygon(40% 0,60% 0,100% 94%,0 94%)}
+.floor{position:absolute;width:76%;height:13%;bottom:5%;border:2px solid #f9c7fb66;border-radius:50%;background:#49255c;box-shadow:0 0 27px #ffbcf448}
+.star{position:absolute;color:var(--gold);font-size:clamp(1rem,4vw,2rem);text-shadow:0 0 10px #ffaf9a}
+.s1{top:19%;left:13%}.s2{top:31%;right:15%}.s3{top:12%;right:24%;font-size:1rem}.s4{bottom:23%;left:21%;font-size:1rem}
+.dragon{position:absolute;bottom:5%;width:min(81%,440px);max-height:92%;object-fit:contain;transform-origin:50% 86%;filter:drop-shadow(0 8px 5px #271c5966);user-select:none;pointer-events:none}
+.stage.wiggle .dragon{animation:wiggle .68s ease-in-out}
+.stage.spin .dragon{animation:spin .96s ease-in-out}
+.stage.bow .dragon{animation:bow .82s ease-in-out}
+@keyframes wiggle{0%,100%{transform:none} 18%,54%{transform:translateX(-12px) rotate(-12deg)} 36%,72%{transform:translateX(12px) rotate(12deg)}}
+@keyframes spin{0%,100%{transform:none} 35%{transform:translateY(-21px) scaleX(-1)} 68%{transform:translateY(-2px) rotate(17deg)} 81%{transform:rotate(-13deg)} 91%{transform:rotate(8deg)}}
+@keyframes bow{0%,100%{transform:none} 23%{transform:rotate(9deg)} 55%,72%{transform:translateY(12px) rotate(-21deg) scaleY(.79)}}
+#reaction{min-height:2.9em;display:grid;place-items:center;text-align:center;margin:8px 0 4px;font-weight:bold;font-size:clamp(1rem,4vw,1.24rem)}
+.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+button{display:grid;place-items:center;align-content:center;gap:3px;min-height:70px;border:0;border-radius:16px;color:#241541;background:var(--face);box-shadow:0 5px 0 var(--edge);font:900 clamp(1rem,4vw,1.2rem)/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;padding:9px 3px}
+button span{font-size:1.35em;line-height:1}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--edge)}
+[data-move=wiggle]{--face:#c7f29f;--edge:#76ab5d}
+[data-move=spin]{--face:#ffd285;--edge:#b97a43}
+[data-move=bow]{--face:#f6bdf8;--edge:#a566ac}
+#progress{text-align:center;color:var(--quiet);margin:14px 0 0;min-height:1.5em}
+@media(prefers-reduced-motion:reduce){.stage.wiggle .dragon,.stage.spin .dragon,.stage.bow .dragon{animation:none}.stage.wiggle,.stage.spin,.stage.bow{border-color:var(--gold)}}
+</style>
+</head>
+<body>
+<main>
+<a href="../index.html">All games</a>
+<header><h1>Dragon Dance</h1><p>Three moves. One very sure-of-herself dragon.</p></header>
+<div id="stage" class="stage" aria-label="Dragon’s stage">
+  <div class="floor" aria-hidden="true"></div>
+  <span class="star s1" aria-hidden="true">✦</span><span class="star s2" aria-hidden="true">✧</span>
+  <span class="star s3" aria-hidden="true">✦</span><span class="star s4" aria-hidden="true">✦</span>
+  <img class="dragon" src="dragon.svg" alt="A mint-green dragon in a gold crown" width="420" height="300" draggable="false">
+</div>
+<p id="reaction" role="status">“Try to keep up.”</p>
+<div class="moves" aria-label="Dance moves">
+  <button type="button" data-move="wiggle"><span aria-hidden="true">♪</span>Wiggle</button>
+  <button type="button" data-move="spin"><span aria-hidden="true">↻</span>Spin</button>
+  <button type="button" data-move="bow"><span aria-hidden="true">✦</span>Bow</button>
+</div>
+<p id="progress" aria-live="polite">Try all three moves!</p>
+</main>
+<script>
+const stage = document.querySelector('#stage');
+const reaction = document.querySelector('#reaction');
+const progress = document.querySelector('#progress');
+const moves = {
+  wiggle: ['“That was a very advanced wiggle.”','“Even my tail has talent.”'],
+  spin: ['“I meant to get dizzy.”','“Is the room spinning, or am I just that good?”'],
+  bow: ['“The audience moved. I bowed perfectly.”','“Yes, yes. I accept your applause.”']
+};
+const counts = {wiggle:0,spin:0,bow:0};
+const seen = new Set();
+for (const button of document.querySelectorAll('[data-move]')) {
+  button.addEventListener('click', () => {
+    const move = button.dataset.move;
+    stage.classList.remove('wiggle','spin','bow');
+    void stage.offsetWidth;
+    stage.classList.add(move);
+    reaction.textContent = moves[move][counts[move]++ % 2];
+    if (!seen.has(move)) {
+      seen.add(move);
+      progress.textContent = seen.size === 3 ? '★ Standing ovation! Dance again?' : seen.size + ' of 3 moves tried';
+    }
+  });
+}
+</script>
+</body>
+</html>

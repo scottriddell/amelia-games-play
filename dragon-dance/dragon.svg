@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" role="img" aria-label="A mint-green dragon wearing a gold crown">
+<defs>
+ <linearGradient id="skin" x2=".7" y2="1"><stop stop-color="#bdf7aa"/><stop offset="1" stop-color="#56ce99"/></linearGradient>
+ <linearGradient id="ear" x2=".8" y2="1"><stop stop-color="#fbe2ff"/><stop offset="1" stop-color="#ad83ee"/></linearGradient>
+</defs>
+<g stroke="#271c59" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+ <path fill="url(#ear)" d="M166 195q-61 5-80-75 51 5 76 27l32 34zM258 190q58 0 77-71-48 5-75 28l-20 32z"/>
+ <path fill="#a780e2" stroke-width="3" d="M98 136l69 53m153-54-63 50"/>
+ <path fill="url(#skin)" d="M248 218q49 27 80-4 16-15 6-36 24 10 23 31-2 58-97 49z"/>
+ <path fill="#f1adf4" d="M322 221l-14-15-7 23m46-36 15-9-4 23"/>
+ <path fill="url(#skin)" d="M159 205q11-50 53-52 45 0 55 58 12 62-54 63-63 1-54-69Z"/>
+ <path fill="#f9df92" stroke-width="3" d="M188 216q5-28 26-28 24 0 28 29 4 40-27 42-31 0-27-43Z"/>
+ <path fill="none" stroke="#d59d68" stroke-width="2" d="M190 220q25 9 48-1m-45 16q20 8 44-1"/>
+ <path fill="#67d79c" d="M176 246q-28-5-34 14-5 17 17 17h33q7-26-16-31zm81 0q29-5 35 14 5 17-17 17h-32q-8-26 14-31z"/>
+ <path fill="#68d59d" d="M167 198q-25 6-26 25 4 10 17 8m99-32q25 4 29 18 0 13-17 14"/>
+ <path fill="#f2b3f1" d="M151 119q-31-8-37-44 34 6 48 29m98 0q16-24 49-29-9 38-37 44"/>
+ <path fill="url(#skin)" d="M137 137q0-51 74-55 72-1 77 51 7 64-75 66-81-1-76-62Z"/>
+ <path fill="#ffda76" d="M177 86l-7-35 28 15 12-27 17 24 25-15-8 37q-33-4-67 1Z"/>
+ <circle cx="210" cy="39" r="5" fill="#f5abf3" stroke-width="3"/>
+ <path fill="#fff5fc" stroke-width="3" d="M161 130q15-15 36-4-19 19-36 4zm61-4q18-12 37-3-16 20-37 3z"/>
+ <circle cx="181" cy="130" r="5" fill="#271c59" stroke="none"/><circle cx="242" cy="126" r="5" fill="#271c59" stroke="none"/>
+ <path fill="none" stroke-width="3" d="M162 115q13-6 24-3m47-5q13-7 23-2"/>
+ <ellipse cx="169" cy="151" rx="13" ry="7" fill="#f5a9d6" stroke="none"/><ellipse cx="257" cy="146" rx="13" ry="7" fill="#f5a9d6" stroke="none"/>
+ <path fill="#b3f0af" stroke-width="3" d="M183 156q11-16 30-15 30 0 37 12 2 27-33 29-31 2-34-26Z"/>
+ <path fill="none" stroke-width="3" d="M202 153h1m22-1h1m-19 14q14 8 26-4"/>
+ <path fill="#fff5fc" stroke-width="2" d="M221 169l7-2-3 8z"/>
+</g>
+</svg>

@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-2';
+const VERSION = 'amelias-hub-3';
 const FILES = [
   './',
   'index.html',
@@ -14,6 +14,8 @@ const FILES = [
   'assets/hub-hatchery.jpg',
   'ruby-rainbow-rescue/index.html',
   'unicorn-hair-salon/index.html',
+  'dragon-dance/index.html',
+  'dragon-dance/dragon.svg',
   'kitten-party/index.html'
 ];
 
