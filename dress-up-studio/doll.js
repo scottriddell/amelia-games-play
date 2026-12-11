@@ -1,0 +1,845 @@
+/* Dress-Up Studio: the doll, her wardrobe, and the rules for wearing things.
+   Classic script (no modules) so it works from file:// and loads in Node's vm for tests.
+   Everything is drawn as SVG in one fixed frame: 400 wide x 720 tall, the doll centred on
+   x 200 with her feet on y ~670. Hand-made art can later replace any layer if it is drawn
+   to the same frame (see "Art pipeline" in ../DECISIONS.md). */
+(function (root) {
+  'use strict';
+
+  /* ---------- colour helpers ---------- */
+  const LINE = '#5B4262';
+  const DARK = '#2A1B33';
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return hex(A.map((v, i) => v + (B[i] - v) * t)); };
+  const shade = (c, t) => mix(c, '#3A2340', t == null ? 0.22 : t);
+  const tint = (c, t) => mix(c, '#FFFFFF', t == null ? 0.45 : t);
+  const lum = c => { const [r, g, b] = rgb(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  const r1 = n => Math.round(n * 10) / 10;
+
+  /* ---------- svg helpers ---------- */
+  const SW = 'stroke-linejoin="round" stroke-linecap="round"';
+  const opA = op => (op == null ? '' : ` opacity="${op}"`);
+  const tA = t => (t ? ` transform="${t}"` : '');
+  const P = (d, fill, o = {}) => `<path d="${d}" fill="${fill}"${o.fo != null ? ` fill-opacity="${o.fo}"` : ''} stroke="${o.stroke || LINE}" stroke-width="${o.w == null ? 3 : o.w}" ${SW}${opA(o.op)}${tA(o.t)}/>`;
+  const L = (d, stroke, w = 2.5, op) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" ${SW}${opA(op)}/>`;
+  const F = (d, fill, op, t) => `<path d="${d}" fill="${fill}"${opA(op)}${tA(t)}/>`;
+  const C = (cx, cy, r, fill, o = {}) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.w || 2}"` : ''}${opA(o.op)}/>`;
+  const E = (cx, cy, rx, ry, fill, o = {}) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.w || 2}"` : ''}${opA(o.op)}${tA(o.t)}/>`;
+  const MIRROR = 'matrix(-1 0 0 1 400 0)';
+  const both = m => m + `<g transform="${MIRROR}">${m}</g>`;
+
+  // Mirror absolute path data (M L C Q Z only) across x = 200.
+  function mirrorPath(d) {
+    let parity = 0;
+    return d.replace(/[A-Za-z]|-?\d*\.?\d+/g, tok => {
+      if (/[A-Za-z]/.test(tok)) { parity = 0; return tok; }
+      const n = parity === 0 ? r1(400 - parseFloat(tok)) : tok;
+      parity ^= 1;
+      return String(n);
+    });
+  }
+  // Circle / ellipse as absolute cubic paths, so they can be mirrored and unioned.
+  function ell(cx, cy, rx, ry) {
+    const kx = rx * 0.5523, ky = ry * 0.5523;
+    return `M${r1(cx - rx)} ${cy} C${r1(cx - rx)} ${r1(cy - ky)} ${r1(cx - kx)} ${r1(cy - ry)} ${cx} ${r1(cy - ry)} ` +
+      `C${r1(cx + kx)} ${r1(cy - ry)} ${r1(cx + rx)} ${r1(cy - ky)} ${r1(cx + rx)} ${cy} ` +
+      `C${r1(cx + rx)} ${r1(cy + ky)} ${r1(cx + kx)} ${r1(cy + ry)} ${cx} ${r1(cy + ry)} ` +
+      `C${r1(cx - kx)} ${r1(cy + ry)} ${r1(cx - rx)} ${r1(cy + ky)} ${r1(cx - rx)} ${cy} Z`;
+  }
+  const circ = (cx, cy, r) => ell(cx, cy, r, r);
+  function heart(cx, cy, s) {
+    return `M${cx} ${r1(cy + s)} C${r1(cx - 1.7 * s)} ${r1(cy - 0.1 * s)} ${r1(cx - 0.9 * s)} ${r1(cy - 1.25 * s)} ${cx} ${r1(cy - 0.45 * s)} ` +
+      `C${r1(cx + 0.9 * s)} ${r1(cy - 1.25 * s)} ${r1(cx + 1.7 * s)} ${r1(cy - 0.1 * s)} ${cx} ${r1(cy + s)} Z`;
+  }
+  function star(cx, cy, R, r, n = 5, rot = -90) {
+    let d = '';
+    for (let i = 0; i < n * 2; i++) {
+      const rad = i % 2 ? r : R, a = (rot + i * 180 / n) * Math.PI / 180;
+      d += (i ? ' L' : 'M') + r1(cx + Math.cos(a) * rad) + ' ' + r1(cy + Math.sin(a) * rad);
+    }
+    return d + ' Z';
+  }
+  const sparkle = (cx, cy, s) => `M${cx} ${r1(cy - s)} Q${cx} ${cy} ${r1(cx + s)} ${cy} Q${cx} ${cy} ${cx} ${r1(cy + s)} Q${cx} ${cy} ${r1(cx - s)} ${cy} Q${cx} ${cy} ${cx} ${r1(cy - s)} Z`;
+  // Several shapes drawn as one: a shared outline, then the fills, then the pattern.
+  function union(ds, fill, o = {}) {
+    const line = o.stroke || LINE, w = o.w == null ? 3 : o.w;
+    return ds.map(d => `<path d="${d}" fill="${line}" stroke="${line}" stroke-width="${w * 2}" ${SW}/>`).join('') +
+      ds.map(d => `<path d="${d}" fill="${fill}"/>`).join('') +
+      (o.over ? ds.map(d => `<path d="${d}" fill="${o.over}"/>`).join('') : '');
+  }
+  const cloth = (d, k, o = {}) => P(d, k.c, o) + (k.over ? F(d, k.over) : '');
+  function rng(seed) {
+    let s = seed >>> 0;
+    return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  }
+
+  /* ---------- palettes ---------- */
+  const list = rows => rows.map(([id, name, c, extra]) => Object.assign({ id, name, c }, extra || {}));
+  const SKINS = list([
+    ['rosy', 'Rosy', '#FFE6DA'], ['peach', 'Peach', '#FBD3B8'], ['honey', 'Honey', '#EFBC93'],
+    ['caramel', 'Caramel', '#D99B6C'], ['tan', 'Tan', '#B97A4E'], ['cocoa', 'Cocoa', '#8E5A3A'],
+    ['espresso', 'Espresso', '#6A402A'], ['fairy', 'Fairy', '#DCD0FF'], ['mermaid', 'Mermaid', '#C9F0E2'],
+  ]);
+  const FABRICS = list([
+    ['pink', 'Pink', '#F8A9C9'], ['rose', 'Hot pink', '#EC5F9E'], ['red', 'Red', '#E5484D'], ['coral', 'Coral', '#FF8C75'],
+    ['orange', 'Orange', '#F9A24B'], ['yellow', 'Yellow', '#F7D54E'], ['mint', 'Mint', '#9DE3C4'], ['green', 'Green', '#5DBB76'],
+    ['teal', 'Teal', '#36B3AA'], ['sky', 'Sky', '#93D2F6'], ['blue', 'Blue', '#4C8BE0'], ['denim', 'Denim', '#5D7FB3'],
+    ['lilac', 'Lilac', '#CBB5F3'], ['purple', 'Purple', '#8F62D6'], ['white', 'White', '#FBF8F5'], ['black', 'Black', '#3B3346'],
+    ['gold', 'Gold', '#E9BE4C'], ['silver', 'Silver', '#C9CED9'],
+  ]);
+  const HAIR_COLORS = list([
+    ['black', 'Black', '#2F2534'], ['darkbrown', 'Dark brown', '#553729'], ['brown', 'Brown', '#8A5A3B'],
+    ['auburn', 'Auburn', '#A3452D'], ['ginger', 'Ginger', '#E07B39'], ['blonde', 'Blonde', '#F0CB66'],
+    ['platinum', 'Platinum', '#F4E8D0'], ['pink', 'Pink', '#F59AC1'], ['lilac', 'Lilac', '#B89CEB'],
+    ['blue', 'Blue', '#6FB3F0'], ['mint', 'Mint', '#84D8B7'],
+    ['rainbow', 'Rainbow', '#F59AC1', { grad: ['#FF8FA3', '#FFB86B', '#FFE27A', '#8EE3A6', '#7EC8F7', '#B79CF2'] }],
+    ['candy', 'Candy', '#E3A6E6', { grad: ['#FF9ECB', '#D9A8F0', '#8FC8F7'] }],
+    ['sunset', 'Sunset', '#F9A66C', { grad: ['#FFD86E', '#FF9F6B', '#F2709C'] }],
+  ]);
+  const EYE_COLORS = list([
+    ['brown', 'Brown', '#7A4A2A'], ['hazel', 'Hazel', '#9B7B3B'], ['green', 'Green', '#3E9B6B'], ['blue', 'Blue', '#3B7FD1'],
+    ['grey', 'Grey', '#6F8BA4'], ['purple', 'Purple', '#8A5CD1'], ['pink', 'Pink', '#E0679C'], ['gold', 'Gold', '#D9A520'],
+  ]);
+  const LIPS = list([
+    ['natural', 'Natural', '#E59A9F'], ['pink', 'Pink', '#F27BA6'], ['red', 'Red', '#D9344B'],
+    ['coral', 'Coral', '#FF7F66'], ['purple', 'Purple', '#9B59C9'],
+  ]);
+  const PATTERNS = list([
+    ['plain', 'Plain'], ['dots', 'Dots'], ['stripes', 'Stripes'], ['checks', 'Checks'], ['hearts', 'Hearts'], ['stars', 'Stars'],
+  ]);
+  const byId = (arr, id) => arr.find(x => x.id === id) || arr[0];
+
+  function patternDef(id, kind, base) {
+    const light = lum(base) > 0.7;
+    const m = light ? shade(base, 0.4) : '#FFFFFF', op = light ? 0.5 : 0.6;
+    let w = 18, h = 18, body = '';
+    if (kind === 'dots') body = C(4.5, 4.5, 2.6, m) + C(13.5, 13.5, 2.6, m);
+    else if (kind === 'stripes') { w = 16; h = 16; body = `<rect x="0" y="0" width="16" height="6" fill="${m}"/>`; }
+    else if (kind === 'checks') { w = 20; h = 20; body = `<rect x="0" y="0" width="10" height="20" fill="${m}" opacity=".6"/><rect x="0" y="0" width="20" height="10" fill="${m}" opacity=".6"/>`; }
+    else if (kind === 'hearts') { w = 24; h = 24; body = F(heart(6, 7, 3.4), m) + F(heart(18, 19, 3.4), m); }
+    else if (kind === 'stars') { w = 26; h = 26; body = F(star(7, 7, 4.6, 2, 5), m) + F(star(20, 20, 4.6, 2, 5), m); }
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"><g opacity="${op}">${body}</g></pattern>`;
+  }
+
+  /* ---------- body geometry ---------- */
+  const FACE = 'M128 154 C128 104 160 82 200 82 C240 82 272 104 272 154 C272 200 242 232 200 232 C158 232 128 200 128 154 Z';
+  const NECK = 'M188 214 L212 214 L212 262 C206 268 194 268 188 262 Z';
+  const TORSO = 'M186 258 C176 262 160 264 152 276 C148 284 152 300 158 322 C162 344 168 360 170 372 C165 388 161 402 160 414 L240 414 C239 402 235 388 230 372 C232 360 238 344 242 322 C248 300 252 284 248 276 C240 264 224 262 214 258 Z';
+  const LEG = 'M163 400 C161 455 167 498 170 530 C173 568 174 606 175 648 L191 648 C192 606 193 568 195 530 C197 496 200 452 200 400 Z';
+  const FOOT = ell(181, 658, 14, 10);
+  const ARM = [[160, 282], [148, 356], [134, 430]];
+  function armPt(t) {
+    const u = 1 - t, [a, b, c] = ARM;
+    return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]];
+  }
+  function armTan(t) {
+    const u = 1 - t, [a, b, c] = ARM;
+    return [2 * u * (b[0] - a[0]) + 2 * t * (c[0] - b[0]), 2 * u * (b[1] - a[1]) + 2 * t * (c[1] - b[1])];
+  }
+  // A tapered band along the (left) arm, from t0 to t1 (0 = shoulder, 1 = wrist).
+  function tube(t0, t1, w0, w1) {
+    const n = 10, A = [], B = [];
+    for (let i = 0; i <= n; i++) {
+      const t = t0 + (t1 - t0) * i / n, [x, y] = armPt(t), [dx, dy] = armTan(t), len = Math.hypot(dx, dy) || 1;
+      const w = (w0 + (w1 - w0) * i / n) / 2, nx = -dy / len * w, ny = dx / len * w;
+      A.push(r1(x + nx) + ' ' + r1(y + ny)); B.push(r1(x - nx) + ' ' + r1(y - ny));
+    }
+    return 'M' + A.join(' L') + ' L' + B.reverse().join(' L') + ' Z';
+  }
+  const ARM_SKIN = tube(-0.04, 1, 23, 18);
+  const HAND = ell(131, 442, 10.5, 12.5);
+  const pair = d => [d, mirrorPath(d)];
+
+  /* ---------- the look ---------- */
+  function ctxFor(s, uid) {
+    const ctx = { s, uid, defs: [] };
+    const skin = byId(SKINS, s.skin).c;
+    ctx.skin = skin; ctx.skinLine = mix(skin, LINE, 0.55); ctx.skinShade = shade(skin, 0.14);
+    const hc = byId(HAIR_COLORS, s.hairColor);
+    if (hc.grad) {
+      const gid = uid + '-hair';
+      ctx.defs.push(`<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="430">` +
+        hc.grad.map((c, i) => `<stop offset="${r1(i / (hc.grad.length - 1))}" stop-color="${c}"/>`).join('') + '</linearGradient>');
+      ctx.hair = `url(#${gid})`; ctx.hairShade = 'rgba(80,40,90,0.25)'; ctx.brow = '#8A5A6E';
+    } else {
+      ctx.hair = hc.c;
+      ctx.hairShade = lum(hc.c) < 0.3 ? tint(hc.c, 0.22) : shade(hc.c, 0.22);
+      ctx.brow = lum(hc.c) < 0.3 ? hc.c : shade(hc.c, lum(hc.c) > 0.8 ? 0.45 : 0.3);
+    }
+    const fab = (colorKey, patternKey, slot) => {
+      const c = byId(FABRICS, s[colorKey]).c;
+      const k = { c, dark: shade(c, 0.16), light: tint(c, 0.5), over: null };
+      const p = patternKey && s[patternKey];
+      if (p && p !== 'plain') { const id = `${uid}-${slot}`; ctx.defs.push(patternDef(id, p, c)); k.over = `url(#${id})`; }
+      return k;
+    };
+    const dress = s.outfit === 'dress';
+    ctx.top = fab('topColor', dress ? null : 'topPattern', 'pt');
+    ctx.bottom = fab('bottomColor', dress ? null : 'bottomPattern', 'pb');
+    ctx.dress = fab('dressColor', dress ? 'dressPattern' : null, 'pd');
+    ctx.shoe = fab('shoeColor'); ctx.hat = fab('hatColor'); ctx.bling = fab('bling'); ctx.wing = fab('wingColor');
+    return ctx;
+  }
+
+  /* ---------- hair ---------- */
+  const FRINGES = [
+    { id: 'bangs', name: 'Bangs', d: 'M122 160 C112 98 150 56 200 56 C250 56 288 98 278 160 C272 144 266 130 258 120 C256 130 252 136 246 140 C242 126 236 116 228 110 C222 124 214 132 202 136 C202 124 196 114 188 108 C182 122 172 132 158 136 C158 128 154 120 148 116 C140 126 128 142 122 160 Z' },
+    { id: 'side', name: 'Side sweep', d: 'M122 162 C112 98 152 56 204 56 C254 56 288 100 278 162 C272 138 262 118 246 106 C230 126 196 138 156 134 C142 140 130 150 122 162 Z' },
+    { id: 'middle', name: 'Middle part', d: 'M122 174 C112 100 154 56 200 58 C246 56 288 100 278 174 C268 138 250 110 206 98 L200 90 L194 98 C150 110 132 138 122 174 Z' },
+  ];
+  const BACK = {
+    long: 'M200 54 C140 54 110 98 112 154 C106 244 104 330 110 424 C150 438 250 438 290 424 C296 330 294 244 288 154 C290 98 260 54 200 54 Z',
+    wavy: 'M200 54 C138 54 110 98 112 152 C100 190 120 220 106 260 C94 300 118 330 104 370 C96 400 112 420 122 438 C140 428 150 446 168 438 C186 448 214 448 232 438 C250 446 260 428 278 438 C288 420 304 400 296 370 C282 330 306 300 294 260 C280 220 300 190 288 152 C290 98 262 54 200 54 Z',
+    bob: 'M200 54 C140 54 112 98 114 154 C114 198 116 232 124 254 C150 266 250 266 276 254 C284 232 286 198 286 154 C288 98 260 54 200 54 Z',
+    cap: 'M200 54 C140 54 112 98 116 160 C118 190 126 208 136 218 L264 218 C274 208 282 190 284 160 C288 98 260 54 200 54 Z',
+  };
+  const LOCK = {
+    long: 'M124 124 C112 176 114 240 122 304 C132 312 146 306 150 296 C144 244 140 186 148 132 Z',
+    wavy: 'M124 124 C108 168 128 196 114 232 C104 264 126 284 118 314 C132 322 148 314 150 302 C140 274 154 250 142 220 C134 190 150 164 148 132 Z',
+    bob: 'M124 124 C114 166 114 214 122 252 C130 262 146 258 152 248 C144 214 140 174 148 132 Z',
+    wisp: 'M124 128 C118 150 118 176 124 196 C130 196 136 190 138 182 C134 164 136 146 144 134 Z',
+  };
+  const CURLS_BACK = [[200, 54, 36], [158, 60, 33], [242, 60, 33], [124, 88, 32], [276, 88, 32], [106, 128, 32], [294, 128, 32],
+    [98, 172, 32], [302, 172, 32], [102, 216, 31], [298, 216, 31], [110, 256, 29], [290, 256, 29], [124, 290, 27], [276, 290, 27],
+    [148, 304, 22], [252, 304, 22]];
+  const CURLS_FRONT = [[148, 114, 17], [174, 104, 18], [200, 100, 18], [226, 104, 18], [252, 114, 17], [130, 142, 14], [270, 142, 14]];
+  const HAIRS = list([
+    ['long', 'Long'], ['wavy', 'Wavy'], ['bob', 'Bob'], ['pigtails', 'Pigtails'],
+    ['ponytail', 'Ponytail'], ['buns', 'Space buns'], ['plaits', 'Plaits'], ['curly', 'Curly'],
+  ]);
+
+  function braid(ctx) {
+    const ds = [];
+    for (let i = 0; i < 9; i++) ds.push(ell(r1(134 + 10 * i / 8), 206 + 24 * i, 14, 13.5));
+    let m = union(ds, ctx.hair);
+    for (let i = 0; i < 9; i++) {
+      const x = r1(134 + 10 * i / 8), y = 206 + 24 * i;
+      m += L(`M${x - 10} ${y - 6} C${x - 4} ${y + 2} ${x + 4} ${y + 4} ${x + 11} ${y + 2}`, ctx.hairShade, 2.2);
+    }
+    m += E(145, 412, 10, 6.5, ctx.bling.c, { stroke: LINE, w: 2.4 });
+    m += P('M136 416 C136 436 154 436 154 416 Z', ctx.hair);
+    return m;
+  }
+
+  function backHair(ctx) {
+    const st = ctx.s.hair, h = ctx.hair, sh = ctx.hairShade;
+    let m = '';
+    if (st === 'long' || st === 'wavy' || st === 'bob') {
+      m += union([BACK[st]], h);
+      if (st !== 'bob') {
+        m += L('M138 210 C130 290 130 360 136 424', sh, 2.5, 0.8) + L('M262 210 C270 290 270 360 264 424', sh, 2.5, 0.8);
+        m += L('M122 260 C118 330 120 380 124 420', sh, 2, 0.6) + L('M278 260 C282 330 280 380 276 420', sh, 2, 0.6);
+      }
+    } else if (st === 'curly') {
+      m += union([ell(200, 180, 98, 118)].concat(CURLS_BACK.map(([x, y, r]) => circ(x, y, r))), h);
+      for (const [x, y, r] of CURLS_BACK) m += L(`M${x - r * 0.45} ${y + r * 0.1} C${x - r * 0.3} ${y - r * 0.5} ${x + r * 0.4} ${y - r * 0.4} ${x + r * 0.35} ${y + r * 0.2}`, sh, 2.2, 0.8);
+    } else {
+      m += union([BACK.cap], h);
+      if (st === 'pigtails') {
+        const tail = 'M126 132 C92 128 66 164 70 222 C74 276 94 316 116 340 C114 300 112 268 124 232 C132 204 138 168 130 140 Z';
+        m += union(pair(tail), h);
+        m += both(L('M110 170 C92 210 90 260 104 312', sh, 2.2, 0.8) + E(128, 138, 8, 11, ctx.bling.c, { stroke: LINE, w: 2.4 }));
+      } else if (st === 'ponytail') {
+        const tail = 'M244 66 C300 50 334 112 320 196 C312 254 324 304 300 356 C290 318 274 292 272 242 C270 192 268 132 244 88 Z';
+        m += union([tail], h) + L('M292 110 C306 170 296 250 302 320', sh, 2.2, 0.8);
+      } else if (st === 'buns') {
+        m += union([circ(146, 64, 30), circ(254, 64, 30)], h);
+        m += both(L('M134 58 C140 42 160 46 160 62 C160 74 146 76 142 66', sh, 2.4, 0.85));
+      }
+    }
+    return m;
+  }
+
+  function frontHair(ctx) {
+    const st = ctx.s.hair, h = ctx.hair, sh = ctx.hairShade;
+    let m = '';
+    if (st === 'curly') {
+      const cap = 'M124 168 C112 100 152 58 200 58 C248 58 288 100 276 168 C268 140 254 122 236 114 C214 124 186 124 164 114 C146 122 132 140 124 168 Z';
+      m += union([cap].concat(CURLS_FRONT.map(([x, y, r]) => circ(x, y, r))), h);
+      for (const [x, y, r] of CURLS_FRONT) m += L(`M${x - r * 0.45} ${y + r * 0.1} C${x - r * 0.3} ${y - r * 0.5} ${x + r * 0.4} ${y - r * 0.4} ${x + r * 0.35} ${y + r * 0.2}`, sh, 2, 0.8);
+    } else {
+      const fr = byId(FRINGES, ctx.s.fringe);
+      const lock = LOCK[st] || LOCK.wisp;
+      m += union([fr.d].concat(pair(lock)), h);
+      m += L('M200 62 C194 80 188 96 186 106', sh, 2.2, 0.7) + L('M224 64 C234 80 240 96 242 110', sh, 2.2, 0.7) + L('M174 66 C164 80 156 96 152 110', sh, 2.2, 0.7);
+      m += both(L('M134 140 C128 170 128 200 130 230', sh, 2, 0.6));
+    }
+    m += L('M150 82 C172 68 228 68 250 82', '#FFFFFF', 6, 0.3);
+    if (st === 'plaits') m += both(braid(ctx));
+    if (st === 'ponytail') m += E(250, 70, 11, 8, ctx.bling.c, { stroke: LINE, w: 2.4, t: 'rotate(35 250 70)' });
+    return m;
+  }
+
+  /* ---------- face ---------- */
+  const EYES = list([['sparkle', 'Sparkle'], ['star', 'Star'], ['heart', 'Heart'], ['happy', 'Happy'], ['wink', 'Wink'], ['sleepy', 'Sleepy']]);
+  const MOUTHS = list([['smile', 'Smile'], ['grin', 'Big smile'], ['o', 'Ooh'], ['cat', 'Kitty'], ['tongue', 'Cheeky'], ['pout', 'Lipstick']]);
+  const CHEEKS = list([['blush', 'Blush'], ['none', 'None'], ['freckles', 'Freckles'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
+
+  function eyeOpen(cx, cy, col, kind, skin) {
+    let m = E(cx, cy + 1, 14.5, 17, '#FFFFFF');
+    m += E(cx, cy + 3, 12, 15, col, { stroke: shade(col, 0.35), w: 1.6 });
+    m += E(cx, cy + 9, 9, 6, tint(col, 0.5), { op: 0.7 });
+    m += kind === 'heart' ? F(heart(cx, cy + 4, 6.5), DARK) : E(cx, cy + 3, 6, 8, DARK);
+    m += kind === 'star' ? F(sparkle(cx + 4.5, cy - 3, 6.5), '#FFFFFF') : C(cx + 4.5, cy - 3, 4.2, '#FFFFFF');
+    m += C(cx - 4.5, cy + 9, 2, '#FFFFFF', { op: 0.9 });
+    if (kind === 'sleepy') {
+      m += F(`M${cx - 19} ${cy - 24} L${cx + 19} ${cy - 24} L${cx + 19} ${cy - 1} C${cx + 8} ${cy - 6} ${cx - 8} ${cy - 6} ${cx - 19} ${cy - 1} Z`, skin);
+      m += L(`M${cx + 16} ${cy - 1} C${cx + 8} ${cy - 7} ${cx - 8} ${cy - 7} ${cx - 17} ${cy}`, DARK, 4);
+      m += L(`M${cx - 16} ${cy} L${cx - 21} ${cy - 4}`, DARK, 3);
+    } else {
+      m += L(`M${cx + 15} ${cy - 6} C${cx + 9} ${cy - 18} ${cx - 9} ${cy - 19} ${cx - 16} ${cy - 8}`, DARK, 4.2);
+      m += L(`M${cx - 15} ${cy - 8} L${cx - 21} ${cy - 13}`, DARK, 3);
+    }
+    m += L(`M${cx - 11} ${cy + 18} Q${cx} ${cy + 21} ${cx + 9} ${cy + 18}`, shade(col, 0.3), 1.5, 0.35);
+    return m;
+  }
+  function eyeShut(cx, cy) {
+    return L(`M${cx - 14} ${cy + 4} C${cx - 7} ${cy - 9} ${cx + 7} ${cy - 9} ${cx + 14} ${cy + 4}`, DARK, 4.2) +
+      L(`M${cx - 13} ${cy + 2} L${cx - 19} ${cy - 2}`, DARK, 3);
+  }
+  function eyes(ctx) {
+    const kind = ctx.s.eyes, col = byId(EYE_COLORS, ctx.s.eyeColor).c;
+    if (kind === 'happy') return both(eyeShut(170, 170));
+    if (kind === 'wink') return eyeOpen(170, 168, col, 'sparkle', ctx.skin) + `<g transform="${MIRROR}">${eyeShut(170, 170)}</g>`;
+    return both(eyeOpen(170, 168, col, kind, ctx.skin));
+  }
+  function mouth(ctx) {
+    const lip = byId(LIPS, ctx.s.lips).c;
+    const lipLine = ctx.s.lips === 'natural' ? mix(ctx.skin, '#9C3F57', 0.7) : shade(lip, 0.12);
+    const inside = '#8E3B55';
+    switch (ctx.s.mouth) {
+      case 'grin': return P('M187 205 C190 221 210 221 213 205 C204 208 196 208 187 205 Z', inside, { stroke: lipLine, w: 2.6 }) +
+        F('M193 215 C196 211 204 211 207 215 C204 219 196 219 193 215 Z', '#F48FA8');
+      case 'o': return E(200, 211, 5, 6, inside, { stroke: lipLine, w: 2.2 });
+      case 'cat': return L('M189 206 C191 212 197 213 200 207 C203 213 209 212 211 206', lipLine, 3);
+      case 'tongue': return P('M200 210 C200 221 210 221 210 210 Z', '#F48FA8', { stroke: lipLine, w: 2 }) + L('M189 207 C195 213 205 213 211 207', lipLine, 3);
+      case 'pout': {
+        const fill = ctx.s.lips === 'natural' ? mix(ctx.skin, '#E07A8C', 0.6) : lip;
+        return P('M188 208 C192 202 197 203 200 205.5 C203 203 208 202 212 208 C206 210.5 194 210.5 188 208 Z', fill, { stroke: shade(fill, 0.25), w: 1.6 }) +
+          P('M188 208 C193 217 207 217 212 208 C206 210.5 194 210.5 188 208 Z', fill, { stroke: shade(fill, 0.25), w: 1.6 }) +
+          E(204, 212.5, 3, 1.5, '#FFFFFF', { op: 0.6 });
+      }
+      default: return L('M189 206 C195 213 205 213 211 206', lipLine, 3);
+    }
+  }
+  function cheeks(ctx) {
+    switch (ctx.s.cheeks) {
+      case 'blush': return both(E(154, 197, 14, 8, '#FF8FAB', { op: 0.42 }));
+      case 'freckles': return both([[148, 192], [156, 197], [163, 191], [153, 201], [143, 199]].map(([x, y]) => C(x, y, 1.7, shade(ctx.skin, 0.4), { op: 0.75 })).join('')) +
+        both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.2 }));
+      case 'hearts': return both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.25 }) + F(heart(153, 196, 5.5), '#FF6F9F', 0.9));
+      case 'stars': return both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.25 }) + P(star(153, 196, 7, 3, 5), '#FFD45C', { w: 1.2, stroke: '#E0A92E' }));
+      default: return '';
+    }
+  }
+  function head(ctx) {
+    const sk = ctx.skin, sl = ctx.skinLine;
+    let m = both(P('M131 158 C118 154 112 176 121 187 C125 193 132 191 134 186 Z', sk, { stroke: sl }) + L('M125 168 C121 173 123 180 127 182', sl, 2, 0.7));
+    m += P(FACE, sk, { stroke: sl });
+    m += cheeks(ctx);
+    m += both(L('M156 140 C162 134 172 133 182 137', ctx.brow, 3.2));
+    m += eyes(ctx);
+    m += L('M197 193 Q200 196 203 193', sl, 2.4);
+    m += mouth(ctx);
+    return m;
+  }
+
+  /* ---------- body ---------- */
+  function bodySkin(ctx) {
+    return union([LEG, mirrorPath(LEG), FOOT, mirrorPath(FOOT)], ctx.skin, { stroke: ctx.skinLine }) +
+      both(L('M176 528 C180 532 186 532 190 528', ctx.skinLine, 1.8, 0.6));
+  }
+  function torsoSkin(ctx) {
+    return union([TORSO, NECK, ARM_SKIN, mirrorPath(ARM_SKIN)], ctx.skin, { stroke: ctx.skinLine }) +
+      E(200, 226, 15, 6, ctx.skinShade, { op: 0.8 }) +
+      both(L('M176 272 C184 276 190 276 194 274', ctx.skinLine, 1.6, 0.5));
+  }
+  // Arms again, below the waist, so wide skirts sit behind them. The outline is clipped a little
+  // lower than the skin so the clip edge lands skin-on-skin and leaves no seam.
+  function forearms(ctx) {
+    const a = ctx.uid + '-lowa', b = ctx.uid + '-lowb', arms = [ARM_SKIN, mirrorPath(ARM_SKIN)];
+    ctx.defs.push(`<clipPath id="${a}"><rect x="-60" y="368" width="520" height="400"/></clipPath>`,
+      `<clipPath id="${b}"><rect x="-60" y="362" width="520" height="400"/></clipPath>`);
+    return `<g clip-path="url(#${a})">${arms.map(d => `<path d="${d}" fill="${ctx.skinLine}" stroke="${ctx.skinLine}" stroke-width="6" ${SW}/>`).join('')}</g>` +
+      `<g clip-path="url(#${b})">${arms.map(d => `<path d="${d}" fill="${ctx.skin}"/>`).join('')}</g>`;
+  }
+  function hands(ctx) {
+    return union(pair(HAND), ctx.skin, { stroke: ctx.skinLine }) + both(L('M124 440 C124 446 127 450 131 451', ctx.skinLine, 1.6, 0.6));
+  }
+
+  /* ---------- tops ---------- */
+  const TEE = 'M184 258 C190 270 210 270 216 258 C230 260 244 266 250 278 C254 290 248 306 243 326 C239 346 235 362 233 376 C237 388 241 398 242 410 C226 416 174 416 158 410 C159 398 163 388 167 376 C165 362 161 346 157 326 C152 306 146 290 150 278 C156 266 170 260 184 258 Z';
+  const TANK = 'M176 258 L186 260 C190 276 210 276 214 260 L224 258 C226 272 236 286 244 298 C242 320 237 348 233 376 C237 388 241 398 242 410 C226 416 174 416 158 410 C159 398 163 388 167 376 C163 348 158 320 156 298 C164 286 174 272 176 258 Z';
+  const sleeve = (t1, w0, w1) => [circ(158, 286, 16), tube(-0.02, t1, w0, w1)];
+  const sleeves = (t1, w0, w1) => { const one = sleeve(t1, w0, w1); return one.concat(one.map(mirrorPath)); };
+  const cuffs = (k, t0, t1, w) => union(pair(tube(t0, t1, w, w)), k.dark);
+  const PUFF = ell(154, 290, 20, 17);
+
+  const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper']]);
+  function drawTop(ctx, id, k) {
+    let m = '';
+    if (id === 'tank') {
+      m += union([TANK], k.c, { over: k.over });
+      m += L('M186 262 C190 278 210 278 214 262', k.dark, 2, 0.6);
+    } else if (id === 'blouse') {
+      m += union([TEE].concat(sleeves(0.2, 28, 28)), k.c, { over: k.over });
+      m += union(pair(PUFF), k.c, { over: k.over }) + both(L('M140 296 C146 304 160 308 170 302', k.dark, 2, 0.6));
+      m += both(P('M184 258 C176 268 178 284 196 281 C200 277 200 273 200 271 C193 270 188 266 184 258 Z', '#FFFFFF', { w: 2.4 }));
+      m += [298, 326, 354].map(y => C(200, y, 3.2, '#FFFFFF', { stroke: LINE, w: 1.4 })).join('');
+      m += L('M160 406 C170 414 180 406 190 414 C200 406 210 414 220 406 C230 414 236 408 240 406', k.dark, 2, 0.6);
+    } else if (id === 'hoodie') {
+      m += union([TEE, 'M157 402 L243 402 L244 420 C226 426 174 426 156 420 Z'].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
+      m += cuffs(k, 0.86, 0.96, 26);
+      m += P('M157 404 C174 410 226 410 243 404 L244 420 C226 426 174 426 156 420 Z', k.dark);
+      m += P('M172 362 L228 362 L236 396 L164 396 Z', k.c, { stroke: k.dark, w: 2.2 });
+      m += P('M170 264 C172 246 228 246 230 264 C224 280 212 284 200 284 C188 284 176 280 170 264 Z', k.dark);
+      m += P('M184 262 C190 272 210 272 216 262 C212 254 188 254 184 262 Z', shade(k.c, 0.4), { w: 2 });
+      m += L('M192 280 L190 318', '#FFFFFF', 2.4) + L('M208 280 L210 318', '#FFFFFF', 2.4) + C(190, 320, 2.6, '#FFFFFF') + C(210, 320, 2.6, '#FFFFFF');
+    } else if (id === 'jumper') {
+      m += union([TEE, 'M157 400 L243 400 L244 418 C226 424 174 424 156 418 Z'].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
+      m += cuffs(k, 0.86, 0.96, 27);
+      m += P('M157 402 C174 408 226 408 243 402 L244 418 C226 424 174 424 156 418 Z', k.dark);
+      for (let x = 166; x <= 234; x += 8) m += L(`M${x} 408 L${x} 420`, shade(k.c, 0.3), 1.4, 0.5);
+      m += L('M184 260 C190 272 210 272 216 260', k.dark, 6);
+      m += P(heart(200, 326, 16), lum(k.c) > 0.8 ? '#F27BA6' : '#FFFFFF', { w: 2.4 });
+    } else {
+      m += union([TEE].concat(sleeves(0.3, 32, 29)), k.c, { over: k.over });
+      m += L('M184 260 C190 272 210 272 216 260', k.dark, 4);
+      m += P(star(200, 330, 14, 6, 5), lum(k.c) > 0.8 ? '#F7D54E' : '#FFFFFF', { w: 2 });
+    }
+    return m;
+  }
+
+  /* ---------- skirts & trousers ---------- */
+  function scallop(x1, x0, y, n, depth) {
+    let d = '';
+    const step = (x0 - x1) / n;
+    for (let i = 0; i < n; i++) {
+      const xa = x1 + step * i, xb = xa + step;
+      d += ` Q${r1((xa + xb) / 2)} ${r1(y + depth)} ${r1(xb)} ${y}`;
+    }
+    return d;
+  }
+  const tier = (top, hemY, w, n) => `M${200 - top} 366 L${200 + top} 366 C${200 + top + 10} ${366 + (hemY - 366) * 0.4} ${200 + w - 6} ${hemY - 16} ${200 + w} ${hemY}` + scallop(200 + w, 200 - w, hemY, n, 14) + ` C${200 - w + 6} ${hemY - 16} ${200 - top - 10} ${366 + (hemY - 366) * 0.4} ${200 - top} 366 Z`;
+  const WAIST = 'M165 362 L235 362 L236 378 L164 378 Z';
+  const BOTTOMS = list([['skirt', 'Skirt'], ['pleats', 'Pleated'], ['tutu', 'Tutu'], ['shorts', 'Shorts'], ['jeans', 'Trousers'], ['leggings', 'Leggings']]);
+  function drawBottom(ctx, id, k) {
+    let m = '';
+    if (id === 'pleats') {
+      m += cloth('M168 366 L232 366 C236 396 248 440 258 482 L245 488 L232 482 L219 488 L206 482 L193 488 L180 482 L167 488 L154 482 L142 488 C150 440 162 396 168 366 Z', k);
+      for (const [a, b] of [[176, 154], [188, 180], [200, 206], [212, 219], [224, 245]]) m += L(`M${a} 380 L${b} 484`, k.dark, 2, 0.7);
+      m += P(WAIST, k.dark);
+    } else if (id === 'tutu') {
+      m += cloth(tier(34, 470, 92, 9), { c: k.dark, over: k.over });
+      m += cloth(tier(34, 446, 80, 8), k);
+      m += cloth(tier(34, 420, 64, 7), { c: k.light, over: k.over });
+      m += P(WAIST, k.dark);
+    } else if (id === 'shorts') {
+      m += cloth('M166 366 L234 366 C238 390 242 420 244 452 L205 456 C204 440 202 428 200 420 C198 428 196 440 195 456 L156 452 C158 420 162 390 166 366 Z', k);
+      m += both(L('M158 444 L196 448', k.dark, 2.4, 0.8)) + P(WAIST, k.dark) + L('M200 378 L200 412', k.dark, 2, 0.7);
+    } else if (id === 'jeans') {
+      m += cloth('M166 366 L234 366 C238 386 241 396 241 410 C242 452 236 496 233 530 C231 570 229 606 229 642 L205 642 C204 606 203 570 202 530 C202 500 201 470 200 446 C199 470 198 500 198 530 C197 570 196 606 195 642 L171 642 C171 606 169 570 167 530 C164 496 158 452 159 410 C159 396 162 386 166 366 Z', k);
+      m += P(WAIST, k.dark) + C(200, 370, 3, '#E9BE4C', { stroke: LINE, w: 1.2 }) + L('M200 378 L200 420', k.dark, 2, 0.8);
+      m += both(L('M172 380 C176 394 186 396 190 380', k.dark, 2, 0.8) + L('M172 630 L194 630', k.dark, 2, 0.6));
+    } else if (id === 'leggings') {
+      m += cloth('M165 366 L235 366 C239 386 241 396 241 408 C241 452 235 496 232 530 C230 570 228 606 227 646 L209 646 C208 606 207 570 205 530 C203 500 201 470 200 448 C199 470 197 500 195 530 C193 570 192 606 191 646 L173 646 C172 606 170 570 168 530 C165 496 159 452 159 408 C159 396 161 386 165 366 Z', k);
+      m += P(WAIST, k.dark);
+    } else {
+      m += cloth('M168 366 L232 366 C238 398 254 448 266 494 C238 506 162 506 134 494 C146 448 162 398 168 366 Z', k);
+      m += L('M186 384 L178 496', k.dark, 2, 0.5) + L('M214 384 L222 496', k.dark, 2, 0.5) + P(WAIST, k.dark);
+    }
+    return m;
+  }
+
+  /* ---------- dresses ---------- */
+  const BODICE_STRAPS = 'M176 258 L186 260 C190 276 210 276 214 260 L224 258 C226 272 236 286 244 298 C242 320 237 348 234 378 L166 378 C163 348 158 320 156 298 C164 286 174 272 176 258 Z';
+  const BODICE_SWEET = 'M158 294 C168 282 188 280 200 294 C212 280 232 282 242 294 C240 320 236 348 234 378 L166 378 C164 348 160 320 158 294 Z';
+  const BODICE_SLEEVE = 'M184 258 C190 272 210 272 216 258 C230 260 244 266 250 278 C254 290 248 306 243 326 C239 346 235 362 234 378 L166 378 C165 362 161 346 157 326 C152 306 146 290 150 278 C156 266 170 260 184 258 Z';
+  const SASH = 'M165 366 L235 366 L235 382 L165 382 Z';
+  const bow = (x, y, c, s = 1) => P(`M${x} ${y} C${x - 14 * s} ${y - 12 * s} ${x - 20 * s} ${y + 2 * s} ${x - 16 * s} ${y + 8 * s} C${x - 12 * s} ${y + 12 * s} ${x - 6 * s} ${y + 6 * s} ${x} ${y} Z`, c, { w: 2 }) +
+    P(`M${x} ${y} C${x + 14 * s} ${y - 12 * s} ${x + 20 * s} ${y + 2 * s} ${x + 16 * s} ${y + 8 * s} C${x + 12 * s} ${y + 12 * s} ${x + 6 * s} ${y + 6 * s} ${x} ${y} Z`, c, { w: 2 }) +
+    C(x, y, 4 * s, c, { stroke: LINE, w: 2 });
+  const DRESSES = list([['sundress', 'Sundress'], ['party', 'Party dress'], ['princess', 'Princess gown'], ['fairy', 'Fairy dress'], ['skater', 'Skater dress'], ['mermaid', 'Mermaid gown']]);
+  function dressSkirt(ctx, id, k) {
+    if (id === 'party') return cloth(tier(34, 486, 100, 10), { c: k.dark, over: k.over }) + cloth(tier(34, 462, 88, 9), k) + cloth(tier(34, 432, 70, 8), { c: k.light, over: k.over }) +
+      [[150, 450], [184, 470], [226, 452], [252, 474], [204, 430], [168, 420], [236, 418]].map(([x, y]) => F(sparkle(x, y, 5), '#FFFFFF', 0.9)).join('');
+    if (id === 'princess') {
+      return cloth('M166 370 L234 370 C252 420 290 520 306 640 C262 664 138 664 94 640 C110 520 148 420 166 370 Z', k) +
+        P('M94 640 C120 630 120 664 146 652 C170 670 186 650 200 660 C214 650 230 670 254 652 C280 664 280 630 306 640 C262 664 138 664 94 640 Z', k.light, { w: 2.4 }) +
+        L('M182 392 C170 460 150 560 140 640', k.dark, 2, 0.5) + L('M218 392 C230 460 250 560 260 640', k.dark, 2, 0.5) + L('M200 396 L200 650', k.dark, 2, 0.35);
+    }
+    if (id === 'fairy') return cloth('M166 370 L234 370 C246 410 262 460 274 512 L254 492 L240 522 L222 496 L200 528 L178 496 L160 522 L146 492 L126 512 C138 460 154 410 166 370 Z', k) +
+      L('M200 384 L200 520', k.dark, 2, 0.5) + L('M186 386 L162 512', k.dark, 2, 0.5) + L('M214 386 L238 512', k.dark, 2, 0.5);
+    if (id === 'skater') return cloth('M166 370 L234 370 C246 400 266 440 278 472 C244 484 156 484 122 472 C134 440 154 400 166 370 Z', k) +
+      L('M186 384 L168 478', k.dark, 2, 0.5) + L('M214 384 L232 478', k.dark, 2, 0.5) + L('M200 384 L200 482', k.dark, 2, 0.4);
+    if (id === 'mermaid') {
+      let m = cloth('M166 370 L234 370 C242 400 244 430 238 470 C234 500 230 530 230 556 C240 590 266 630 280 652 C250 664 150 664 120 652 C134 630 160 590 170 556 C170 530 166 500 162 470 C156 430 158 400 166 370 Z', k);
+      for (let row = 0; row < 5; row++) {
+        const y = 400 + row * 30, x0 = 172 + row * 2, x1 = 228 - row * 2;
+        for (let x = x0; x < x1; x += 14) m += L(`M${x} ${y} Q${x + 7} ${y + 9} ${x + 14} ${y}`, k.dark, 1.6, 0.45);
+      }
+      return m + L('M180 572 C170 610 150 640 140 650', k.dark, 2, 0.5) + L('M220 572 C230 610 250 640 260 650', k.dark, 2, 0.5) + L('M200 570 L200 656', k.dark, 2, 0.4);
+    }
+    return cloth('M166 370 L234 370 C244 410 262 470 272 520 C240 532 160 532 128 520 C138 470 156 410 166 370 Z', k) +
+      L('M186 386 L170 522', k.dark, 2, 0.5) + L('M214 386 L230 522', k.dark, 2, 0.5);
+  }
+  function dressTop(ctx, id, k) {
+    let m = '';
+    if (id === 'party' || id === 'mermaid') {
+      m += union([BODICE_SWEET], k.c, { over: k.over }) + both(L('M172 286 L180 260', k.dark, 3.5));
+    } else if (id === 'princess') {
+      m += union([BODICE_SLEEVE].concat(sleeves(0.16, 28, 28)), k.c, { over: k.over });
+      m += union(pair(PUFF), k.light) + both(L('M140 296 C146 304 160 308 170 302', k.dark, 2, 0.6));
+      m += L('M184 260 C190 274 210 274 216 260', k.dark, 3);
+    } else if (id === 'skater') {
+      m += union([BODICE_SLEEVE].concat(sleeves(0.95, 30, 24)), k.c, { over: k.over }) + cuffs(k, 0.88, 0.96, 25);
+      m += L('M184 260 C190 272 210 272 216 260', k.dark, 4);
+    } else {
+      m += union([BODICE_STRAPS], k.c, { over: k.over });
+      if (id === 'fairy') m += both(P('M176 258 C168 250 160 254 162 262 C164 268 172 268 178 264 Z', k.light, { w: 2 }));
+    }
+    const sashC = id === 'princess' || id === 'sundress' ? k.light : k.dark;
+    m += P(SASH, sashC, { w: 2.4 });
+    if (id === 'princess') m += bow(200, 374, k.light, 1.1);
+    if (id === 'sundress') m += bow(228, 374, k.light, 0.8);
+    return m;
+  }
+
+  /* ---------- shoes ---------- */
+  const SHOES = list([['sneakers', 'Trainers'], ['maryjanes', 'Party shoes'], ['boots', 'Boots'], ['wellies', 'Gumboots'], ['sandals', 'Sandals'], ['slippers', 'Bunny slippers'], ['none', 'Bare feet']]);
+  function drawShoe(ctx, id, k) {
+    const sole = lum(k.c) > 0.85 ? '#E6DCE8' : '#FFFFFF';
+    if (id === 'sneakers') return P('M166 655 C165 644 173 638 181 638 C190 638 197 644 197 655 L197 662 L166 662 Z', k.c) +
+      P('M164 660 L199 660 C200 667 194 671 181 671 C168 671 163 667 164 660 Z', sole) + L('M175 645 L187 645 M174 651 L188 651', sole === '#FFFFFF' ? '#FFFFFF' : k.dark, 2);
+    if (id === 'maryjanes') return P('M166 659 C166 651 172 647 181 647 C190 647 196 651 196 659 C196 667 190 671 181 671 C172 671 166 667 166 659 Z', k.c) +
+      E(181, 652, 8, 3.5, ctx.skin) + L('M169 651 L194 647', LINE, 5) + L('M169 651 L194 647', k.c, 2.6) + C(192, 647.5, 2.6, '#F6C945', { stroke: LINE, w: 1 }) + F(sparkle(176, 662, 3), '#FFFFFF', 0.9);
+    if (id === 'boots') return P('M168 566 L196 566 C196 600 196 628 197 648 C199 662 196 671 181 671 C169 671 164 665 165 653 C166 628 168 600 168 566 Z', k.c) +
+      P('M165 560 L199 560 L199 578 L165 578 Z', k.light) + L('M166 664 C172 670 190 670 197 664', k.dark, 3);
+    if (id === 'wellies') return P('M168 580 L196 580 C196 610 196 630 197 648 C199 662 196 671 181 671 C169 671 164 665 165 653 C166 630 168 610 168 580 Z', k.c) +
+      P('M166 576 L198 576 L198 588 L166 588 Z', k.dark) + L('M174 596 L174 640', '#FFFFFF', 3, 0.55) + E(181, 669, 16, 3.5, k.dark);
+    if (id === 'sandals') return E(181, 667, 16, 5, k.dark, { stroke: LINE, w: 2 }) + L('M168 653 L194 653', LINE, 6.5) + L('M168 653 L194 653', k.c, 4) +
+      L('M170 661 L192 661', LINE, 6.5) + L('M170 661 L192 661', k.c, 4) + L('M174 642 L189 642', LINE, 5) + L('M174 642 L189 642', k.c, 2.6) + C(181, 653, 3.2, '#FFD45C', { stroke: LINE, w: 1 });
+    if (id === 'slippers') return P(ell(181, 658, 19, 13), k.c) +
+      P('M172 648 C164 632 168 622 174 626 C178 630 178 640 177 648 Z', k.c, { w: 2.4 }) + P('M186 648 C186 636 190 624 196 628 C200 634 194 642 190 649 Z', k.c, { w: 2.4 }) +
+      C(175, 657, 2, DARK) + C(187, 657, 2, DARK) + E(181, 662, 3, 2, '#F48FA8') + F('M173 645 C171 637 172 632 174 633 C176 636 176 641 175 645 Z', '#FFB3CB');
+    return '';
+  }
+
+  /* ---------- hats ---------- */
+  const HATS = list([['none', 'None'], ['crown', 'Crown'], ['tiara', 'Tiara'], ['bow', 'Big bow'], ['headband', 'Headband'], ['flowers', 'Flower crown'],
+    ['cat', 'Kitty ears'], ['bunny', 'Bunny ears'], ['unicorn', 'Unicorn'], ['sunhat', 'Sun hat'], ['beanie', 'Bobble hat']]);
+  const band = (d, c) => L(d, LINE, 13) + L(d, c, 8);
+  const BAND = 'M130 132 C128 84 162 60 200 60 C238 60 272 84 270 132';
+  function flower(x, y, c, r = 6.5) {
+    let m = '';
+    for (let i = 0; i < 5; i++) {
+      const a = (i * 72 - 90) * Math.PI / 180;
+      m += C(r1(x + Math.cos(a) * r * 0.95), r1(y + Math.sin(a) * r * 0.95), r, c, { stroke: LINE, w: 1.4 });
+    }
+    return m + C(x, y, r * 0.55, '#FFD45C', { stroke: LINE, w: 1.2 });
+  }
+  function drawHat(ctx, id, k) {
+    const gold = '#F6C945', goldD = '#D9A42E';
+    switch (id) {
+      case 'crown':
+        return P('M166 74 L162 34 L183 56 L200 24 L217 56 L238 34 L234 74 Z', gold) + P('M164 62 L236 62 L236 78 L164 78 Z', goldD) +
+          C(182, 70, 4.2, k.c, { stroke: LINE, w: 1.4 }) + C(200, 70, 5, k.c, { stroke: LINE, w: 1.4 }) + C(218, 70, 4.2, k.c, { stroke: LINE, w: 1.4 }) +
+          C(162, 34, 4.5, gold, { stroke: LINE, w: 1.6 }) + C(200, 24, 4.5, gold, { stroke: LINE, w: 1.6 }) + C(238, 34, 4.5, gold, { stroke: LINE, w: 1.6 });
+      case 'tiara':
+        return band('M146 98 C170 80 230 80 254 98', '#E3E8F2') + P('M172 86 L181 66 L190 82 L200 50 L210 82 L219 66 L228 86 C214 80 186 80 172 86 Z', '#EEF2FA', { w: 2.4 }) +
+          P(heart(200, 72, 6), k.c, { w: 1.4 }) + C(181, 78, 3, k.c, { stroke: LINE, w: 1 }) + C(219, 78, 3, k.c, { stroke: LINE, w: 1 });
+      case 'bow':
+        return union(['M246 78 C232 50 206 54 212 78 C206 100 232 104 246 78 Z', 'M246 78 C262 54 288 56 282 80 C286 102 262 104 246 78 Z'], k.c) +
+          P('M240 84 L230 110 L240 106 L246 114 L250 86 Z', k.dark, { w: 2.4 }) + C(246, 78, 8, k.dark, { stroke: LINE, w: 2.4 }) +
+          L('M222 70 C226 64 232 66 236 72', k.light, 2.4, 0.8) + L('M270 70 C266 64 260 66 256 72', k.light, 2.4, 0.8);
+      case 'headband':
+        return band(BAND, k.c) + flower(150, 86, k.light, 6);
+      case 'flowers': {
+        let m = band(BAND, '#7CC47A');
+        const pts = [190, 210, 230, 250, 270, 290, 310, 330, 350];
+        pts.forEach((deg, i) => {
+          const a = deg * Math.PI / 180;
+          m += flower(r1(200 + Math.cos(a) * 74), r1(124 + Math.sin(a) * 62), [k.c, '#FFFFFF', k.light][i % 3], 6.5);
+        });
+        return m;
+      }
+      case 'cat':
+        return band(BAND, k.dark) + both(P('M136 104 L142 48 L182 74 Z', k.c) + F('M145 94 L148 62 L170 77 Z', '#FFB3CB'));
+      case 'bunny':
+        return band(BAND, k.dark) + both(P('M166 78 C148 34 148 -4 162 -6 C176 -8 186 30 184 74 Z', k.c) + F('M168 70 C158 40 158 10 164 8 C172 8 176 36 177 70 Z', '#FFB3CB'));
+      case 'unicorn':
+        return band(BAND, k.c) + both(P('M150 88 L150 56 L178 70 Z', '#FFFFFF') + F('M155 80 L155 63 L170 71 Z', '#FFB3CB')) +
+          P('M188 62 L200 2 L212 62 Z', gold) + L('M191 50 L209 44 M194 34 L206 30 M197 18 L203 16', goldD, 2) +
+          flower(176, 70, k.light, 5.5) + flower(224, 70, '#FFFFFF', 5.5);
+      case 'sunhat':
+        return E(200, 96, 106, 22, k.c, { stroke: LINE, w: 3 }) + P('M144 94 C144 46 256 46 256 94 C230 100 170 100 144 94 Z', k.c) +
+          P('M145 80 C170 88 230 88 255 80 L256 92 C230 100 170 100 144 92 Z', '#FFFFFF', { w: 2.4 }) + flower(240, 86, k.light, 6.5);
+      case 'beanie': {
+        let m = P('M124 120 C122 66 160 42 200 42 C240 42 278 66 276 120 Z', k.c);
+        for (let x = 148; x <= 252; x += 13) m += L(`M${x} 112 C${x + (x - 200) * 0.05} 90 ${x + (x - 200) * 0.1} 70 ${200 + (x - 200) * 0.6} 52`, k.dark, 1.6, 0.6);
+        return m + P('M120 106 C150 118 250 118 280 106 L282 130 C250 144 150 144 118 130 Z', k.dark) + P(circ(200, 40, 17), k.light) + both(L('M190 32 C194 28 198 28 200 30', '#FFFFFF', 2, 0.7));
+      }
+      default: return '';
+    }
+  }
+
+  /* ---------- sparkle things ---------- */
+  const GLASSES = list([['none', 'None'], ['round', 'Round'], ['hearts', 'Heart shades'], ['stars', 'Star shades'], ['cateye', 'Cat-eye']]);
+  const NECKLACES = list([['none', 'None'], ['pearls', 'Pearls'], ['locket', 'Heart locket'], ['choker', 'Choker']]);
+  const EARRINGS = list([['none', 'None'], ['studs', 'Studs'], ['hoops', 'Hoops'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
+  const CARRY = list([['none', 'None'], ['bag', 'Handbag'], ['wand', 'Magic wand'], ['balloon', 'Balloon']]);
+  const WINGS = list([['none', 'None'], ['fairy', 'Fairy'], ['butterfly', 'Butterfly'], ['angel', 'Angel']]);
+
+  function drawGlasses(ctx, id, k) {
+    const frame = lum(k.c) > 0.85 ? '#C9CED9' : k.c;
+    if (id === 'round') return both(P(circ(170, 170, 21), '#FFFFFF', { fo: 0.15, w: 5.5 }) + P(circ(170, 170, 21), 'none', { stroke: frame, w: 3 }) + L('M149 166 L128 160', frame, 3)) +
+      L('M191 168 Q200 162 209 168', frame, 3);
+    if (id === 'hearts') return both(P(heart(170, 171, 19), k.c, { fo: 0.72 }) + L('M140 160 L128 158', LINE, 3)) + L('M187 160 Q200 154 213 160', LINE, 3);
+    if (id === 'stars') return both(P(star(170, 170, 26, 13, 5), k.c, { fo: 0.72 }) + L('M146 160 L128 158', LINE, 3)) + L('M192 166 Q200 160 208 166', LINE, 3);
+    if (id === 'cateye') return both(P('M146 160 C150 152 186 152 192 162 C192 178 182 188 170 188 C156 188 148 176 146 160 Z', k.c, { fo: 0.3 }) +
+      P('M147 161 L136 146 L156 154 Z', frame, { w: 2 }) + L('M146 160 C150 152 186 152 192 162', frame, 4)) + L('M192 164 Q200 158 208 164', frame, 3);
+    return '';
+  }
+  function drawNecklace(ctx, id, k) {
+    const pt = t => { const u = 1 - t; return [r1(u * u * 182 + 2 * u * t * 200 + t * t * 218), r1(u * u * 264 + 2 * u * t * 320 + t * t * 264)]; };
+    if (id === 'pearls') { let m = ''; for (let i = 0; i <= 10; i++) { const [x, y] = pt(i / 10); m += C(x, y, 3.8, '#FFFDF8', { stroke: '#BBAFC2', w: 1.2 }); } return m; }
+    if (id === 'locket') return L('M182 264 Q200 320 218 264', '#E3B23C', 1.8) + P(heart(200, 296, 9), k.c, { w: 2 }) + C(197, 293, 1.8, '#FFFFFF', { op: 0.8 });
+    if (id === 'choker') return P('M187 238 L213 238 L213 248 L187 248 Z', k.c, { w: 2 }) + C(200, 252, 4.5, k.light, { stroke: LINE, w: 1.6 });
+    return '';
+  }
+  function drawEarrings(ctx, id, k) {
+    if (id === 'studs') return both(C(124, 186, 4.5, k.c, { stroke: LINE, w: 1.4 }) + C(122.5, 184.5, 1.3, '#FFFFFF'));
+    if (id === 'hoops') return both(C(124, 196, 9, 'none', { stroke: '#E3B23C', w: 3 }));
+    if (id === 'hearts') return both(L('M124 186 L124 192', '#E3B23C', 1.6) + P(heart(124, 199, 6), k.c, { w: 1.6 }));
+    if (id === 'stars') return both(L('M124 186 L124 191', '#E3B23C', 1.6) + P(star(124, 199, 8, 3.5, 5), k.c, { w: 1.4 }));
+    return '';
+  }
+  function drawWings(ctx, id, k) {
+    if (id === 'fairy') return both(P('M196 296 C160 236 92 170 58 196 C28 222 70 292 188 314 Z', k.c, { op: 0.62, w: 2.4 }) +
+      P('M190 322 C140 330 84 374 100 416 C116 452 166 400 194 336 Z', k.light, { op: 0.62, w: 2.4 }) +
+      L('M190 304 C150 270 110 230 80 210', '#FFFFFF', 2, 0.8) + L('M188 328 C160 360 130 390 112 410', '#FFFFFF', 2, 0.8) +
+      F(sparkle(86, 222, 6), '#FFFFFF', 0.9) + F(sparkle(120, 392, 5), '#FFFFFF', 0.9));
+    if (id === 'butterfly') return both(P('M196 300 C170 220 70 150 40 200 C14 248 80 310 192 318 Z', k.c) +
+      P('M192 324 C150 330 70 380 96 430 C120 470 176 410 196 338 Z', k.dark) +
+      C(86, 212, 13, '#FFFFFF', { op: 0.75 }) + C(64, 238, 7, '#FFFFFF', { op: 0.75 }) + C(110, 410, 10, '#FFFFFF', { op: 0.7 }) +
+      L('M190 306 C150 270 100 230 60 214', shade(k.c, 0.35), 2, 0.6));
+    if (id === 'angel') {
+      const c = tint(k.c, 0.75);
+      return both(P('M196 300 C150 246 80 196 36 226 C56 236 46 248 66 254 C56 266 70 276 90 278 C82 292 102 300 120 300 C118 314 140 320 160 314 C164 328 184 328 194 320 Z', c) +
+        L('M70 254 C110 260 150 280 190 304', shade(c, 0.25), 1.6, 0.6) + L('M96 280 C130 286 160 296 188 312', shade(c, 0.25), 1.6, 0.6));
+    }
+    return '';
+  }
+  function drawCarry(ctx, id, k) {
+    const hand = union([HAND], ctx.skin, { stroke: ctx.skinLine });
+    if (id === 'bag') return L('M116 456 C114 424 148 424 146 456', LINE, 7) + L('M116 456 C114 424 148 424 146 456', k.dark, 4) + hand +
+      P('M104 452 L158 452 L162 496 C162 500 159 502 155 502 L107 502 C103 502 100 500 100 496 Z', k.c) +
+      P('M104 452 L158 452 L157 472 C141 480 121 480 105 472 Z', k.dark) + C(131, 474, 4, '#F6C945', { stroke: LINE, w: 1.4 });
+    if (id === 'wand') return L('M130 446 L94 376', LINE, 8) + L('M130 446 L94 376', '#FBE7F3', 5) + hand +
+      L('M101 389 C90 398 104 405 95 415', k.c, 3.2) + P(star(90, 366, 21, 9, 5), '#FFD45C', { w: 2.6 }) + C(84, 360, 3, '#FFFFFF', { op: 0.8 }) +
+      F(sparkle(62, 340, 7), '#FFE89A') + F(sparkle(120, 334, 5), '#FFE89A');
+    if (id === 'balloon') return L('M268 438 C282 400 298 340 322 284', LINE, 1.6, 0.75) + P('M316 286 L322 278 L326 288 Z', k.c, { w: 1.6 }) +
+      P(heart(322, 250, 26), k.c, { w: 2.6 }) + E(306, 236, 5, 9, '#FFFFFF', { op: 0.55, t: 'rotate(-30 306 236)' }) +
+      `<g transform="${MIRROR}">${hand}</g>`;
+    return '';
+  }
+
+  /* ---------- scenes ---------- */
+  const SKY = (id, a, b) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="-200" x2="0" y2="600"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  const BIG = (fill, y0 = -900, y1 = 600) => `<rect x="-1400" y="${y0}" width="3200" height="${y1 - y0}" fill="${fill}"/>`;
+  const FLOOR = (fill, y = 596) => `<rect x="-1400" y="${y}" width="3200" height="1000" fill="${fill}"/>`;
+  const cloud = (x, y, s) => F(`M${x - 40 * s} ${y} C${x - 44 * s} ${y - 22 * s} ${x - 16 * s} ${y - 30 * s} ${x - 6 * s} ${y - 18 * s} C${x} ${y - 40 * s} ${x + 34 * s} ${y - 36 * s} ${x + 30 * s} ${y - 14 * s} C${x + 50 * s} ${y - 16 * s} ${x + 52 * s} ${y + 4 * s} ${x + 36 * s} ${y + 6 * s} L${x - 36 * s} ${y + 6 * s} C${x - 50 * s} ${y + 6 * s} ${x - 52 * s} ${y - 2 * s} ${x - 40 * s} ${y} Z`, '#FFFFFF', 0.92);
+  const tree = (x, y, s, leaf) => P(`M${x - 10 * s} ${y} L${x - 8 * s} ${y - 90 * s} L${x + 8 * s} ${y - 90 * s} L${x + 10 * s} ${y} Z`, '#9C6B4A', { w: 2.4 }) +
+    union([circ(x, y - 130 * s, 50 * s), circ(x - 40 * s, y - 100 * s, 36 * s), circ(x + 40 * s, y - 100 * s, 36 * s)], leaf, { w: 2.4 });
+  const SCENES = [
+    { id: 'studio', name: 'Studio', draw: u => `<defs>${SKY(u + '-sky', '#FCE4F0', '#F1ECFF')}<radialGradient id="${u}-glow"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>` +
+      BIG(`url(#${u}-sky)`) + C(200, 330, 320, `url(#${u}-glow)`) + FLOOR('#F3DCEA') + E(200, 678, 200, 34, '#FFFFFF', { op: 0.6 }) +
+      [[40, 120], [360, 90], [-80, 300], [480, 330], [330, 470], [70, 500], [-220, 140], [620, 160]].map(([x, y], i) => F(sparkle(x, y, 8 + (i % 3) * 3), '#FFFFFF', 0.85)).join('') },
+    { id: 'bedroom', name: 'Bedroom', draw: u => `<defs><pattern id="${u}-wall" patternUnits="userSpaceOnUse" width="44" height="44"><rect width="44" height="44" fill="#FFE1EC"/><rect width="18" height="44" fill="#FFEEF4"/></pattern></defs>` +
+      BIG(`url(#${u}-wall)`) + FLOOR('#E6C3A3') + `<rect x="-1400" y="584" width="3200" height="14" fill="#FFFFFF" stroke="${LINE}" stroke-width="2"/>` +
+      [622, 656, 694].map(y => L(`M-1400 ${y} L1800 ${y}`, '#D2AD8D', 2)).join('') +
+      P('M-250 170 L-60 170 L-60 400 L-250 400 Z', '#BFE6FF', { w: 6, stroke: '#FFFFFF' }) + L('M-155 170 L-155 400 M-250 285 L-60 285', '#FFFFFF', 6) +
+      P('M-276 150 C-260 250 -270 350 -250 420 L-220 420 C-236 330 -230 240 -236 150 Z', '#F7A8C8') + P('M-34 150 C-50 250 -40 350 -60 420 L-90 420 C-74 330 -80 240 -74 150 Z', '#F7A8C8') +
+      P('M10 300 L100 300 L100 312 L10 312 Z', '#FFFFFF') + C(40, 282, 16, '#C69C7A', { stroke: LINE, w: 2 }) + C(30, 268, 6, '#C69C7A', { stroke: LINE, w: 2 }) + C(50, 268, 6, '#C69C7A', { stroke: LINE, w: 2 }) + P('M68 300 L68 270 L90 270 L90 300 Z', '#93D2F6', { w: 2 }) +
+      P('M318 190 L382 190 L382 250 L318 250 Z', '#FFFFFF', { w: 3 }) + P(heart(350, 222, 14), '#EC5F9E', { w: 2 }) +
+      P('M470 470 L820 470 L820 600 L470 600 Z', '#CBB5F3') + P('M470 430 L520 430 L520 600 L470 600 Z', '#FFFFFF') + P('M520 470 C560 440 620 440 640 470 Z', '#FFFFFF') +
+      E(200, 676, 170, 30, '#F7A8C8', { stroke: LINE, w: 2 }) + E(200, 676, 140, 22, '#FBC6DC') },
+    { id: 'garden', name: 'Garden', draw: u => `<defs>${SKY(u + '-sky', '#A9DCFF', '#E8F7FF')}</defs>` + BIG(`url(#${u}-sky)`) +
+      C(-110, 80, 46, '#FFE27A', { stroke: '#F6C945', w: 4 }) + cloud(70, 120, 1) + cloud(380, 80, 0.8) + cloud(620, 160, 1.1) + cloud(-300, 200, 0.9) +
+      E(-200, 620, 420, 110, '#A8DC9B') + E(560, 630, 460, 120, '#9BD58F') + FLOOR('#86CC80', 590) +
+      tree(-230, 600, 1, '#6FBF6B') + tree(610, 600, 1.2, '#79C774') +
+      [[40, 630], [360, 640], [90, 700], [320, 700], [-60, 660], [470, 670], [-150, 700], [560, 700], [20, 690], [380, 600]].map(([x, y], i) => flower(x, y, ['#F8A9C9', '#FFFFFF', '#CBB5F3', '#F7D54E'][i % 4], 6)).join('') },
+    { id: 'catwalk', name: 'Catwalk', draw: u => `<defs>${SKY(u + '-sky', '#2E2150', '#5B3A7A')}</defs>` + BIG(`url(#${u}-sky)`) +
+      F('M200 -200 L20 640 L380 640 Z', '#FFFFFF', 0.1) + FLOOR('#2A1F45', 590) + P('M136 590 L264 590 L330 760 L70 760 Z', '#F3D2E4', { w: 2 }) +
+      [600, 630, 664, 702].map((y, i) => C(r1(136 - (y - 590) * 0.4), y, 4, '#FFE27A') + C(r1(264 + (y - 590) * 0.4), y, 4, '#FFE27A')).join('') +
+      P('M-1400 -900 L30 -900 C10 100 40 400 -40 640 L-1400 640 Z', '#C84B7A') + P('M370 -900 L1800 -900 L1800 640 L440 640 C360 400 390 100 370 -900 Z', '#C84B7A') +
+      [-60, -160, -260].map(x => L(`M${x} -900 C${x - 10} 100 ${x + 10} 400 ${x - 40} 640`, '#9E355E', 4, 0.6)).join('') +
+      [460, 560, 660].map(x => L(`M${x} -900 C${x + 10} 100 ${x - 10} 400 ${x + 40} 640`, '#9E355E', 4, 0.6)).join('') +
+      [[90, 80], [310, 60], [200, 30], [120, 220], [290, 200]].map(([x, y]) => F(sparkle(x, y, 8), '#FFE89A', 0.9)).join('') },
+    { id: 'beach', name: 'Beach', draw: u => `<defs>${SKY(u + '-sky', '#8ED3F5', '#DDF3FF')}</defs>` + BIG(`url(#${u}-sky)`) +
+      C(330, 90, 40, '#FFE27A', { stroke: '#F6C945', w: 4 }) + cloud(-40, 150, 0.9) + cloud(560, 120, 1) +
+      `<rect x="-1400" y="470" width="3200" height="130" fill="#4FB3D9"/>` + [500, 530, 560].map(y => L(`M-1400 ${y} C-1000 ${y - 8} -600 ${y + 8} -200 ${y} C200 ${y - 8} 600 ${y + 8} 1800 ${y}`, '#FFFFFF', 3, 0.5)).join('') +
+      FLOOR('#F6DFA9', 592) + L('M-1400 594 C-600 584 200 604 1800 590', '#FFFFFF', 6, 0.7) +
+      P('M520 600 C516 520 500 440 470 380 L486 374 C516 432 534 520 538 600 Z', '#B98A5E', { w: 2.4 }) +
+      [[-60, 0], [0, -40], [60, -10], [-30, -70], [40, -80]].map(([dx, dy]) => P(`M478 378 C${478 + dx * 0.5} ${378 + dy * 0.6 - 20} ${478 + dx} ${378 + dy - 10} ${478 + dx * 1.6} ${378 + dy + 20} C${478 + dx} ${378 + dy} ${478 + dx * 0.4} ${378 + dy * 0.3} 478 378 Z`, '#5DBB76', { w: 2 })).join('') +
+      P(star(40, 690, 16, 7, 5), '#FF8C75', { w: 2 }) + P('M340 662 C330 646 356 640 360 656 C364 668 344 674 340 662 Z', '#FBE7F3', { w: 2 }) },
+    { id: 'castle', name: 'Castle', draw: u => {
+      const tower = (x, y, w, h, roof) => P(`M${x} ${y} L${x + w} ${y} L${x + w} ${y + h} L${x} ${y + h} Z`, '#F9EAF2', { w: 2.4 }) + P(`M${x - 8} ${y} L${x + w / 2} ${y - w * 1.1} L${x + w + 8} ${y} Z`, roof, { w: 2.4 }) +
+        L(`M${x + w / 2} ${y - w * 1.1} L${x + w / 2} ${y - w * 1.1 - 26}`, LINE, 2) + F(`M${x + w / 2} ${y - w * 1.1 - 26} L${x + w / 2 + 18} ${y - w * 1.1 - 20} L${x + w / 2} ${y - w * 1.1 - 14} Z`, '#EC5F9E') +
+        P(`M${x + w / 2 - 8} ${y + 40} C${x + w / 2 - 8} ${y + 28} ${x + w / 2 + 8} ${y + 28} ${x + w / 2 + 8} ${y + 40} L${x + w / 2 + 8} ${y + 56} L${x + w / 2 - 8} ${y + 56} Z`, '#93D2F6', { w: 2 });
+      let m = `<defs>${SKY(u + '-sky', '#FBD9EC', '#EAE2FF')}</defs>` + BIG(`url(#${u}-sky)`);
+      ['#FF8FA3', '#FFB86B', '#FFE27A', '#8EE3A6', '#7EC8F7', '#B79CF2'].forEach((c, i) => { const r = 380 - i * 14; m += L(`M${-140 - r} 600 A${r} ${r} 0 0 1 ${-140 + r} 600`, c, 14, 0.55); });
+      m += E(200, 610, 900, 90, '#D9C8F2') + cloud(60, 90, 0.8) + cloud(600, 60, 1);
+      m += P('M400 600 L400 420 L660 420 L660 600 Z', '#F9EAF2', { w: 2.4 }) + tower(380, 330, 60, 270, '#F49AC1') + tower(620, 330, 60, 270, '#F49AC1') + tower(500, 280, 64, 320, '#CBB5F3');
+      m += P('M510 600 L510 540 C510 520 550 520 550 540 L550 600 Z', '#B98A5E', { w: 2.4 });
+      m += tower(-320, 380, 54, 220, '#CBB5F3') + tower(-200, 420, 50, 180, '#F49AC1');
+      return m + FLOOR('#B8E3B0', 594) + P('M150 594 L250 594 L320 760 L80 760 Z', '#F2E3D3', { w: 2 }) + flower(40, 650, '#F8A9C9', 6) + flower(360, 640, '#FFFFFF', 6) + flower(-40, 700, '#CBB5F3', 6);
+    } },
+    { id: 'night', name: 'Starry night', draw: u => {
+      const R = rng(7); let m = `<defs>${SKY(u + '-sky', '#151845', '#3B3577')}</defs>` + BIG(`url(#${u}-sky)`);
+      for (let i = 0; i < 90; i++) m += C(r1(-900 + R() * 2200), r1(-500 + R() * 1060), r1(1 + R() * 2.2), '#FFFFFF', { op: r1(0.4 + R() * 0.6) });
+      m += C(320, 100, 60, '#FFF3B8', { op: 0.12 }) + C(320, 100, 42, '#FFF3B8') + C(302, 92, 7, '#F2E2A0') + C(330, 118, 5, '#F2E2A0') + C(338, 86, 4, '#F2E2A0');
+      m += [[60, 150], [-140, 90], [520, 200], [160, 40]].map(([x, y]) => F(sparkle(x, y, 9), '#FFE89A')).join('');
+      m += E(-200, 620, 460, 110, '#2C3366') + E(560, 630, 480, 120, '#283062') + FLOOR('#232A55', 594);
+      return m + [[30, 560], [380, 540], [-100, 620], [520, 600], [90, 690], [330, 700]].map(([x, y]) => C(x, y, 9, '#FFE27A', { op: 0.25 }) + C(x, y, 3, '#FFF6B0')).join('');
+    } },
+  ];
+
+  /* ---------- catalogue & rules ---------- */
+  const LISTS = {
+    skin: SKINS, eyes: EYES, eyeColor: EYE_COLORS, mouth: MOUTHS, lips: LIPS, cheeks: CHEEKS,
+    hair: HAIRS, fringe: FRINGES, hairColor: HAIR_COLORS,
+    top: TOPS, topColor: FABRICS, topPattern: PATTERNS,
+    bottom: BOTTOMS, bottomColor: FABRICS, bottomPattern: PATTERNS,
+    dress: DRESSES, dressColor: FABRICS, dressPattern: PATTERNS,
+    shoes: SHOES, shoeColor: FABRICS, hat: HATS, hatColor: FABRICS,
+    glasses: GLASSES, necklace: NECKLACES, earrings: EARRINGS, carry: CARRY, bling: FABRICS,
+    wings: WINGS, wingColor: FABRICS, scene: SCENES,
+  };
+  const DEFAULT = {
+    v: 1, skin: 'peach', eyes: 'sparkle', eyeColor: 'brown', mouth: 'smile', lips: 'natural', cheeks: 'blush',
+    hair: 'long', fringe: 'bangs', hairColor: 'brown',
+    top: 'blouse', topColor: 'pink', topPattern: 'plain', bottom: 'tutu', bottomColor: 'lilac', bottomPattern: 'plain',
+    dress: 'princess', dressColor: 'sky', dressPattern: 'plain', outfit: 'separates',
+    shoes: 'maryjanes', shoeColor: 'rose', hat: 'none', hatColor: 'pink',
+    glasses: 'none', necklace: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac',
+    scene: 'studio',
+  };
+  // Tile crops (x y w h in the doll frame) so each wardrobe tile shows the part that changes.
+  const VIEWS = {
+    eyes: '136 128 128 80', mouth: '170 184 60 44', cheeks: '128 140 144 90',
+    hair: '66 30 268 320', fringe: '106 44 188 150',
+    top: '96 236 208 200', bottom: '96 352 208 320', dress: '66 236 268 436',
+    shoes: '146 550 108 128', hat: '76 -14 248 200',
+    glasses: '114 128 172 88', necklace: '146 226 108 92', earrings: '100 136 200 96',
+    carry: '40 200 320 320', wings: '0 130 400 380', scene: '-200 -40 800 800',
+  };
+  const isDressKey = k => k === 'dress' || k === 'dressColor' || k === 'dressPattern';
+  const isSeparatesKey = k => /^(top|bottom)(Color|Pattern)?$/.test(k);
+
+  function defaultLook() { return Object.assign({}, DEFAULT); }
+  function valid(key, val) { return !!LISTS[key] && typeof val === 'string' && LISTS[key].some(x => x.id === val); }
+  function normalise(raw) {
+    const d = defaultLook();
+    if (!raw || typeof raw !== 'object') return d;
+    for (const key of Object.keys(LISTS)) if (valid(key, raw[key])) d[key] = raw[key];
+    d.outfit = raw.outfit === 'dress' ? 'dress' : 'separates';
+    return d;
+  }
+  function apply(look, key, val) {
+    const next = normalise(look);
+    if (!valid(key, val)) return next;
+    next[key] = val;
+    if (isDressKey(key)) next.outfit = 'dress';
+    else if (isSeparatesKey(key)) next.outfit = 'separates';
+    return next;
+  }
+  // Is this option what she's wearing right now (for highlighting tiles)?
+  function isWorn(look, key, val) {
+    const s = normalise(look);
+    if (s[key] !== val) return false;
+    if (key === 'dress') return s.outfit === 'dress';
+    if (key === 'top' || key === 'bottom') return s.outfit === 'separates';
+    return true;
+  }
+  const THEMES = [['pink', 'white', 'lilac'], ['mint', 'white', 'sky'], ['lilac', 'pink', 'white'], ['sky', 'denim', 'white'],
+    ['yellow', 'denim', 'coral'], ['rose', 'black', 'pink'], ['purple', 'lilac', 'gold'], ['coral', 'white', 'mint'],
+    ['teal', 'white', 'yellow'], ['red', 'black', 'white'], ['white', 'denim', 'pink'], ['green', 'yellow', 'white']];
+  function randomLook(prev, rnd) {
+    rnd = rnd || Math.random;
+    const base = normalise(prev);
+    const pick = arr => arr[Math.floor(rnd() * arr.length)].id;
+    const real = arr => arr.filter(x => x.id !== 'none');
+    const maybe = (p, arr) => (rnd() < p ? pick(real(arr)) : 'none');
+    const th = THEMES[Math.floor(rnd() * THEMES.length)];
+    const pat = () => (rnd() < 0.6 ? 'plain' : pick(PATTERNS));
+    return normalise({
+      skin: base.skin, eyes: pick(EYES), eyeColor: base.eyeColor, mouth: pick(MOUTHS), lips: pick(LIPS), cheeks: pick(CHEEKS),
+      hair: pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
+      top: pick(TOPS), topColor: th[0], topPattern: pat(), bottom: pick(BOTTOMS), bottomColor: th[1], bottomPattern: rnd() < 0.8 ? 'plain' : pick(PATTERNS),
+      dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: rnd() < 0.45 ? 'dress' : 'separates',
+      shoes: pick(real(SHOES)), shoeColor: th[2], hat: maybe(0.55, HATS), hatColor: th[2],
+      glasses: maybe(0.25, GLASSES), necklace: maybe(0.4, NECKLACES), earrings: maybe(0.4, EARRINGS), carry: maybe(0.35, CARRY),
+      bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], scene: pick(SCENES),
+    });
+  }
+
+  /* ---------- rendering ---------- */
+  let seq = 0;
+  // The doll alone (no scene), in the 400 x 720 frame. uid keeps gradient/pattern ids unique per <svg>.
+  function renderDoll(look, uid) {
+    const s = normalise(look);
+    const ctx = ctxFor(s, uid || 'd' + (++seq));
+    const dress = s.outfit === 'dress';
+    const parts = [
+      E(200, 672, 62, 9, '#2A1B33', { op: 0.13 }),
+      drawWings(ctx, s.wings, ctx.wing),
+      backHair(ctx),
+      bodySkin(ctx),
+      both(drawShoe(ctx, s.shoes, ctx.shoe)),
+      torsoSkin(ctx),
+      dress ? dressSkirt(ctx, s.dress, ctx.dress) : drawBottom(ctx, s.bottom, ctx.bottom),
+      forearms(ctx),
+      dress ? dressTop(ctx, s.dress, ctx.dress) : drawTop(ctx, s.top, ctx.top),
+      hands(ctx),
+      drawNecklace(ctx, s.necklace, ctx.bling),
+      head(ctx),
+      frontHair(ctx),
+      drawEarrings(ctx, s.earrings, ctx.bling),
+      drawGlasses(ctx, s.glasses, ctx.bling),
+      drawHat(ctx, s.hat, ctx.hat),
+      drawCarry(ctx, s.carry, ctx.bling),
+    ];
+    return `<defs>${ctx.defs.join('')}</defs>` + parts.join('');
+  }
+  function renderScene(look, uid) {
+    const s = normalise(look);
+    return byId(SCENES, s.scene).draw(uid || 's' + (++seq));
+  }
+  // A fabric swatch (40 x 40) showing a pattern in a colour.
+  function renderSwatch(colorId, patternId, uid) {
+    const c = byId(FABRICS, colorId).c, id = uid || 'w' + (++seq);
+    const over = patternId && patternId !== 'plain' ? `<rect width="40" height="40" fill="url(#${id})"/>` : '';
+    return `<defs>${over ? patternDef(id, patternId, c) : ''}</defs><rect width="40" height="40" fill="${c}"/>${over}`;
+  }
+  // CSS background for a colour swatch button (gradients for rainbow hair).
+  function swatchCss(key, id) {
+    const item = byId(LISTS[key], id);
+    return item.grad ? `linear-gradient(160deg, ${item.grad.join(', ')})` : item.c;
+  }
+  const MAX_PHOTOS = 18;
+  function normalisePhotos(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(p => p && typeof p === 'object' && p.look && typeof p.look === 'object')
+      .slice(-MAX_PHOTOS).map(p => ({ look: normalise(p.look), at: typeof p.at === 'number' ? p.at : 0 }));
+  }
+
+  root.DressUp = {
+    LISTS, DEFAULT, VIEWS, MAX_PHOTOS,
+    STORAGE: { look: 'dus-look', photos: 'dus-photos', sound: 'dus-sound' },
+    normalise, apply, isWorn, defaultLook, randomLook, normalisePhotos,
+    renderDoll, renderScene, renderSwatch, swatchCss,
+    _internal: { mirrorPath, mix, shade, tint, lum },
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

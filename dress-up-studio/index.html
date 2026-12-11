@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FFF7FB">
+<title>Dress-Up Studio</title>
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* Layout: the doll's stage, a column of wardrobe tabs, then the open wardrobe drawer. Stacked on a phone. */
+:root {
+  color-scheme: light;
+  --page: #FFF7FB;
+  --panel: #FFFFFF;
+  --ink: #2C2A4A;
+  --ink-soft: #66627F;
+  --edge: #EADCEF;
+  --accent: #177A75;
+  --accent-tint: #E3F5F3;
+  --on-accent: #FFFFFF;
+  --tile: #FDF8FC;
+  --danger: #C2304F;
+  --font-title: "Fredoka", "Trebuchet MS", "Avenir Next Rounded", ui-rounded, sans-serif;
+  --font-read: "Andika", "Century Gothic", Verdana, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #171530; --panel: #24214A; --ink: #F4EEFF; --ink-soft: #C3BCDD; --edge: #3D3970;
+    --accent: #6FD3C9; --accent-tint: #1F3D4A; --on-accent: #10231F; --tile: #2C2858;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); background: var(--page); font-family: var(--font-read);
+  -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; gap: 8px; padding: 8px 10px 10px; }
+.stage-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; flex: 0 0 auto; }
+.titlebar { display: flex; align-items: center; gap: 10px; flex: none; }
+.titlebar h1 {
+  flex: 1; min-width: 0; margin: 0; font-family: var(--font-title); font-weight: 600;
+  font-size: clamp(1.25rem, 4.2vw, 1.9rem); line-height: 1.1; color: var(--accent);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.home, .pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 6px 14px;
+  border-radius: 999px; background: var(--panel); color: var(--ink); border: 2px solid var(--edge);
+  font: 700 1rem var(--font-read); text-decoration: none;
+}
+.stage {
+  position: relative; height: 44vh; height: 44dvh; min-height: 220px; border-radius: 22px; overflow: hidden;
+  background: #F6EEF8; border: 3px solid var(--edge);
+}
+.stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.flash { position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; }
+.flash.go { animation: flash 0.5s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 15% { opacity: 0.85; } 100% { opacity: 0; } }
+.stage.snap { box-shadow: 0 0 0 4px var(--accent); }
+.actions { display: flex; gap: 8px; }
+.act {
+  flex: 1 1 0; min-width: 0; min-height: 50px; padding: 6px 8px; border-radius: 16px; border: 0;
+  background: var(--accent); color: var(--on-accent); font: 700 1.05rem/1.1 var(--font-read);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+}
+.act:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+.act:disabled { opacity: 0.45; cursor: default; transform: none; }
+.act.soft { background: var(--panel); color: var(--ink); border: 2px solid var(--edge); box-shadow: none; }
+.hint { margin: 0; min-height: 1.4em; text-align: center; font-weight: 700; font-size: clamp(1rem, 2.6vw, 1.25rem); color: var(--ink-soft); }
+
+.tabs { display: flex; gap: 6px; overflow-x: auto; flex: none; padding: 2px; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 66px; min-height: 64px; padding: 4px 6px; border-radius: 16px;
+  background: var(--panel); border: 2px solid var(--edge); font: 700 0.8rem var(--font-read);
+}
+.tab .ic { font-size: 1.65rem; line-height: 1.1; }
+.tab[aria-selected="true"] { background: var(--accent-tint); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.tab.ping { animation: ping 0.7s ease-out; }
+@keyframes ping { 40% { transform: scale(1.12); } }
+
+.panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--panel); border: 2px solid var(--edge); border-radius: 20px; padding: 6px 12px 16px; }
+.sec h2 { margin: 10px 2px 6px; font: 700 1.05rem var(--font-read); color: var(--ink); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.tiles.wide { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.tile {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px 4px 5px;
+  border-radius: 16px; border: 3px solid var(--edge); background: var(--tile); min-height: 64px;
+}
+.tile svg { display: block; width: 100%; height: auto; border-radius: 11px; background: #FBF4F9; }
+.tile span { font-size: 0.82rem; font-weight: 700; line-height: 1.15; text-align: center; }
+.tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid var(--edge); overflow: hidden; }
+.swatch svg { display: block; width: 100%; height: 100%; }
+.swatch[aria-pressed="true"] { border-color: var(--panel); box-shadow: 0 0 0 3px var(--accent); }
+.photo-tools { display: flex; gap: 8px; align-items: center; margin: 10px 0 4px; }
+.photo-tools .act { flex: 0 1 auto; }
+.empty { color: var(--ink-soft); font-weight: 700; margin: 12px 2px; }
+.photo { position: relative; }
+.photo .tile { width: 100%; }
+.photo .del {
+  position: absolute; top: -6px; right: -6px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid var(--edge); background: var(--panel); font: 700 0.95rem var(--font-read); line-height: 1;
+}
+.photo .del.sure { background: var(--danger); border-color: var(--danger); color: #FFFFFF; }
+
+@media (max-width: 699px) {
+  .act { font-size: 0.95rem; min-height: 48px; }
+  .stage { height: 40vh; height: 40dvh; }
+}
+@media (min-width: 700px) {
+  .app {
+    display: grid; gap: 10px; padding: 10px 12px;
+    grid-template-columns: minmax(0, 1fr) 80px clamp(280px, 34vw, 380px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "head head head" "stage tabs panel";
+  }
+  .titlebar { grid-area: head; }
+  .stage-col { grid-area: stage; min-height: 0; }
+  .tabs { grid-area: tabs; }
+  .panel { grid-area: panel; }
+  .stage { flex: 1 1 auto; height: auto; min-height: 0; }
+  .tabs { flex-direction: column; overflow-x: visible; overflow-y: auto; }
+  .tab { min-width: 0; width: 100%; min-height: 58px; }
+}
+@media (min-width: 700px) and (max-height: 900px) {
+  .tabs { gap: 5px; }
+  .tab { min-height: 50px; padding: 2px 4px; }
+  .tab .ic { font-size: 1.35rem; }
+}
+@media (max-width: 440px) {
+  .titlebar h1 { font-size: 1.1rem; }
+  .home, .pill { padding: 6px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash.go, .tab.ping { animation: none; }
+  .act:active { transform: none; }
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="titlebar">
+    <a class="home" href="../index.html"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11 12 3l9 8M5.5 9.5V20h5v-6h3v6h5V9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Home</a>
+    <h1>Dress-Up Studio</h1>
+    <button id="sound" class="pill" type="button" aria-pressed="true">Sound on</button>
+  </header>
+  <section class="stage-col" aria-label="Your doll">
+    <div id="stage" class="stage">
+      <svg id="stageSvg" viewBox="0 0 400 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Your doll"></svg>
+      <div id="flash" class="flash"></div>
+    </div>
+    <div class="actions">
+      <button id="undo" class="act soft" type="button">↶ Undo</button>
+      <button id="surprise" class="act" type="button">✨ Surprise me</button>
+      <button id="photo" class="act" type="button">📷 Photo</button>
+      <button id="fresh" class="act soft" type="button">Start again</button>
+    </div>
+    <p id="hint" class="hint" aria-live="polite">Tap the wardrobe to dress up!</p>
+  </section>
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Wardrobe"></nav>
+  <section id="panel" class="panel" role="tabpanel" aria-label="Wardrobe drawer"></section>
+</main>
+<script src="doll.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

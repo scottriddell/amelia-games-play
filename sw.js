@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-3';
+const VERSION = 'amelias-hub-4';
 const FILES = [
   './',
   'index.html',
@@ -12,11 +12,15 @@ const FILES = [
   'assets/hub-salon.jpg',
   'assets/hub-party.jpg',
   'assets/hub-hatchery.jpg',
+  'assets/hub-dressup.jpg',
   'ruby-rainbow-rescue/index.html',
   'unicorn-hair-salon/index.html',
   'dragon-dance/index.html',
   'dragon-dance/dragon.svg',
-  'kitten-party/index.html'
+  'kitten-party/index.html',
+  'dress-up-studio/index.html',
+  'dress-up-studio/doll.js',
+  'dress-up-studio/studio.js'
 ];
 
 self.addEventListener('install', e => {
