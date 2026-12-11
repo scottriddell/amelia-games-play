@@ -72,15 +72,16 @@
     { id: 'bottoms', icon: '👖', label: 'Bottoms', sections: [tiles('bottom', 'Skirts and pants'), swatches('bottomColor', 'Colour'), patterns('bottomPattern', 'bottomColor', 'Pattern')] },
     { id: 'dresses', icon: '👗', label: 'Dresses', sections: [tiles('dress', 'Dresses'), swatches('dressColor', 'Colour'), patterns('dressPattern', 'dressColor', 'Pattern')] },
     { id: 'shoes', icon: '👟', label: 'Shoes', sections: [tiles('shoes', 'Shoes'), swatches('shoeColor', 'Colour')] },
-    { id: 'hats', icon: '👑', label: 'Hats', sections: [tiles('hat', 'Hats and ears'), swatches('hatColor', 'Colour')] },
-    { id: 'sparkle', icon: '💎', label: 'Sparkle', sections: [tiles('necklace', 'Necklaces'), tiles('earrings', 'Earrings', { wide: true }),
-      tiles('glasses', 'Glasses', { wide: true }), tiles('carry', 'Hold'), swatches('bling', 'Sparkle colour')] },
+    { id: 'hats', icon: '👑', label: 'Hats', sections: [tiles('hat', 'Hats, ears and headbands'), swatches('hatColor', 'Colour')] },
+    { id: 'sparkle', icon: '💎', label: 'Sparkle', sections: [tiles('necklace', 'Necklaces'), tiles('bracelet', 'Bracelets'),
+      tiles('glasses', 'Glasses and sunglasses', { wide: true }), tiles('earrings', 'Earrings', { wide: true }),
+      tiles('carry', 'Hold'), swatches('bling', 'Sparkle colour')] },
     { id: 'wings', icon: '🦋', label: 'Wings', sections: [tiles('wings', 'Wings', { wide: true }), swatches('wingColor', 'Colour')] },
     { id: 'places', icon: '🌈', label: 'Places', sections: [tiles('scene', 'Places', { wide: true })] },
     { id: 'photos', icon: '📸', label: 'Photos', sections: [{ type: 'photos' }] },
   ];
   // Items you can take off again by tapping them twice.
-  const OPTIONAL = new Set(['hat', 'glasses', 'necklace', 'earrings', 'carry', 'wings']);
+  const OPTIONAL = new Set(['hat', 'glasses', 'necklace', 'bracelet', 'earrings', 'carry', 'wings']);
   let tab = 'hair', live = [];
 
   const nameOf = (key, id) => (DU.LISTS[key].find(x => x.id === id) || {}).name || id;

@@ -551,9 +551,13 @@
 
   /* ---------- hats ---------- */
   const HATS = list([['none', 'None'], ['crown', 'Crown'], ['tiara', 'Tiara'], ['bow', 'Big bow'], ['headband', 'Headband'], ['flowers', 'Flower crown'],
-    ['cat', 'Kitty ears'], ['bunny', 'Bunny ears'], ['unicorn', 'Unicorn'], ['sunhat', 'Sun hat'], ['beanie', 'Bobble hat']]);
+    ['cat', 'Kitty ears'], ['bunny', 'Bunny ears'], ['unicorn', 'Unicorn'], ['sunhat', 'Sun hat'], ['beanie', 'Bobble hat'],
+    ['pearl-band', 'Pearl band'], ['butterfly-band', 'Butterfly band'], ['star-band', 'Star band'], ['ribbon-band', 'Ribbon band']]);
   const band = (d, c) => L(d, LINE, 13) + L(d, c, 8);
   const BAND = 'M130 132 C128 84 162 60 200 60 C238 60 272 84 270 132';
+  const PEARL = '#FFF8EF';
+  const GOLD = '#E3B23C';
+  const CANDY_BEADS = ['#FFB1BF', '#FFD59F', '#FFF0A4', '#ACE3C7', '#A9DFFF', '#CFB6F6'];
   function flower(x, y, c, r = 6.5) {
     let m = '';
     for (let i = 0; i < 5; i++) {
@@ -603,13 +607,31 @@
         for (let x = 148; x <= 252; x += 13) m += L(`M${x} 112 C${x + (x - 200) * 0.05} 90 ${x + (x - 200) * 0.1} 70 ${200 + (x - 200) * 0.6} 52`, k.dark, 1.6, 0.6);
         return m + P('M120 106 C150 118 250 118 280 106 L282 130 C250 144 150 144 118 130 Z', k.dark) + P(circ(200, 40, 17), k.light) + both(L('M190 32 C194 28 198 28 200 30', '#FFFFFF', 2, 0.7));
       }
+      case 'pearl-band':
+        return band(BAND, k.c) + [[133, 106], [140, 93], [150, 81], [165, 71], [182, 63], [200, 60],
+          [218, 63], [235, 71], [250, 81], [260, 93], [267, 106]].map(([x, y]) =>
+          C(x, y, 5.3, PEARL, { stroke: k.dark, w: 1.3 })).join('');
+      case 'butterfly-band':
+        return band(BAND, k.c) +
+          P('M244 76 C213 43 215 81 233 82 C217 96 239 105 244 83 C252 104 273 94 256 81 C274 77 273 45 244 76 Z', k.light, { w: 2 }) +
+          L('M244 73 L245 86', k.dark, 3) + C(232, 72, 3, k.c) + C(256, 71, 3, k.c);
+      case 'star-band':
+        return band(BAND, k.dark) + P(star(200, 57, 17, 8), k.c, { w: 2.4 }) +
+          both(P(star(174, 64, 10, 4.7), '#FFE27A', { w: 2 }) + C(156, 76, 4, k.light, { stroke: LINE, w: 1.4 }));
+      case 'ribbon-band':
+        return band(BAND, k.c) + L('M131 120 C139 88 166 72 200 72 C234 72 261 88 269 120', k.light, 3) +
+          P('M151 78 C131 62 123 71 129 83 C133 92 142 88 151 83 C165 89 174 82 171 72 C168 62 160 68 151 78 Z', k.light, { w: 2.2 }) +
+          C(151, 80, 5.5, k.dark, { stroke: LINE, w: 1.4 });
       default: return '';
     }
   }
 
   /* ---------- sparkle things ---------- */
-  const GLASSES = list([['none', 'None'], ['round', 'Round'], ['hearts', 'Heart shades'], ['stars', 'Star shades'], ['cateye', 'Cat-eye']]);
-  const NECKLACES = list([['none', 'None'], ['pearls', 'Pearls'], ['locket', 'Heart locket'], ['choker', 'Choker']]);
+  const GLASSES = list([['none', 'None'], ['round', 'Round'], ['hearts', 'Heart shades'], ['stars', 'Star shades'], ['cateye', 'Cat-eye'],
+    ['daisy', 'Daisy shades'], ['butterfly', 'Butterfly shades'], ['square', 'Big square shades'], ['aviator', 'Aviator shades'], ['rainbow', 'Rainbow shades']]);
+  const NECKLACES = list([['none', 'None'], ['pearls', 'Pearls'], ['locket', 'Heart locket'], ['choker', 'Choker'],
+    ['star', 'Star pendant'], ['moon', 'Moon pendant'], ['daisy', 'Daisy necklace'], ['rainbow', 'Rainbow beads'], ['gem', 'Gem pendant']]);
+  const BRACELETS = list([['none', 'None'], ['charm', 'Heart charm'], ['beads', 'Candy beads'], ['daisy', 'Daisy bracelet'], ['bangles', 'Double bangles']]);
   const EARRINGS = list([['none', 'None'], ['studs', 'Studs'], ['hoops', 'Hoops'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
   const CARRY = list([['none', 'None'], ['bag', 'Handbag'], ['wand', 'Magic wand'], ['balloon', 'Balloon']]);
   const WINGS = list([['none', 'None'], ['fairy', 'Fairy'], ['butterfly', 'Butterfly'], ['angel', 'Angel']]);
@@ -622,14 +644,72 @@
     if (id === 'stars') return both(P(star(170, 170, 26, 13, 5), k.c, { fo: 0.72 }) + L('M146 160 L128 158', LINE, 3)) + L('M192 166 Q200 160 208 166', LINE, 3);
     if (id === 'cateye') return both(P('M146 160 C150 152 186 152 192 162 C192 178 182 188 170 188 C156 188 148 176 146 160 Z', k.c, { fo: 0.3 }) +
       P('M147 161 L136 146 L156 154 Z', frame, { w: 2 }) + L('M146 160 C150 152 186 152 192 162', frame, 4)) + L('M192 164 Q200 158 208 164', frame, 3);
-    return '';
+    const lens = mix(k.c, DARK, 0.62);
+    const shine = L('M156 169 Q159 162 166 160', '#FFFFFF', 2.2, 0.7);
+    let rims;
+    switch (id) {
+      case 'daisy':
+        rims = Array.from({ length: 10 }, (_, i) => {
+          const a = i * Math.PI / 5;
+          return C(r1(170 + 19 * Math.cos(a)), r1(170 + 19 * Math.sin(a)), 6, frame, { stroke: LINE, w: 1.3 });
+        }).join('') + C(170, 170, 16, lens, { stroke: '#FFE27A', w: 2.4 });
+        break;
+      case 'butterfly':
+        rims = P('M143 152 C151 146 172 153 192 162 C189 169 185 173 181 175 C195 193 164 202 153 188 C146 179 145 169 143 152 Z',
+          lens, { stroke: frame, w: 5 }) + C(151, 155, 3, k.light);
+        break;
+      case 'square':
+        rims = P('M151 151 L185 151 Q193 152 193 160 L189 181 Q188 187 181 188 L155 188 Q149 187 148 181 L145 160 Q144 153 151 151 Z',
+          lens, { stroke: frame, w: 5 });
+        break;
+      case 'aviator':
+        rims = P('M147 158 C159 151 184 151 192 160 C193 171 180 190 169 191 C156 191 146 176 147 158 Z',
+          lens, { stroke: GOLD, w: 3 });
+        return both(L('M146 161 L128 157', GOLD, 3) + rims + shine) +
+          L('M190 162 Q200 157 210 162 M188 155 Q200 149 212 155', GOLD, 2.5);
+      case 'rainbow':
+        rims = C(170, 170, 21, lens, { stroke: frame, w: 4 }) +
+          L('M146 167 A24 24 0 0 1 194 167', '#F89EAA', 4) +
+          L('M150 167 A20 20 0 0 1 190 167', '#FFE27A', 3) +
+          L('M153 167 A17 17 0 0 1 187 167', '#ACE3C7', 3);
+        break;
+      default: return '';
+    }
+    return both(L('M150 162 L129 157', frame, 3.5) + rims + shine) + L('M192 167 Q200 161 208 167', frame, 3.5);
   }
   function drawNecklace(ctx, id, k) {
     const pt = t => { const u = 1 - t; return [r1(u * u * 182 + 2 * u * t * 200 + t * t * 218), r1(u * u * 264 + 2 * u * t * 320 + t * t * 264)]; };
     if (id === 'pearls') { let m = ''; for (let i = 0; i <= 10; i++) { const [x, y] = pt(i / 10); m += C(x, y, 3.8, '#FFFDF8', { stroke: '#BBAFC2', w: 1.2 }); } return m; }
     if (id === 'locket') return L('M182 264 Q200 320 218 264', '#E3B23C', 1.8) + P(heart(200, 296, 9), k.c, { w: 2 }) + C(197, 293, 1.8, '#FFFFFF', { op: 0.8 });
     if (id === 'choker') return P('M187 238 L213 238 L213 248 L187 248 Z', k.c, { w: 2 }) + C(200, 252, 4.5, k.light, { stroke: LINE, w: 1.6 });
-    return '';
+    const chain = L('M182 263 Q200 313 218 263', GOLD, 2);
+    switch (id) {
+      case 'star': return chain + P(star(200, 294, 10, 4.5), k.c, { w: 1.8 }) + C(198, 291, 1.5, k.light);
+      case 'moon': return chain + P('M202 283 C187 284 188 306 203 305 Q209 304 211 298 C200 302 195 291 202 283 Z', k.c, { w: 1.8 }) +
+        P(star(205, 288, 4.5, 2), '#FFE27A', { w: 1 });
+      case 'daisy': return chain + flower(200, 294, k.light, 5.5);
+      case 'rainbow': return Array.from({ length: 11 }, (_, i) => {
+        const [x, y] = pt(i / 10);
+        return C(x, y, i === 5 ? 5.4 : 3.6, i === 5 ? k.c : CANDY_BEADS[i % CANDY_BEADS.length], { stroke: LINE, w: 1.15 });
+      }).join('');
+      case 'gem': return chain + P('M200 285 L209 293 L200 305 L191 293 Z', k.c, { w: 1.8 }) +
+        F('M200 287 L204 293 L200 302 L196 293 Z', k.light) + L('M192 293 L208 293', k.dark, 1.1);
+      default: return '';
+    }
+  }
+  function drawBracelet(id, k) {
+    // The doll's left wrist is on the right of the frame, clear of the bag and wand.
+    const bandPath = 'M254 423 Q264 429 274 421';
+    switch (id) {
+      case 'charm': return L(bandPath, LINE, 4.8) + L(bandPath, GOLD, 2.8) +
+        L('M265 428 L266 433', GOLD, 2) + P(heart(266, 435, 5.2), k.c, { w: 1.5 });
+      case 'beads': return [[254, 422], [259, 425], [264, 426], [269, 425], [274, 422]].map(([x, y], i) =>
+        C(x, y, 3.2, i === 2 ? k.c : CANDY_BEADS[i], { stroke: LINE, w: 1 })).join('');
+      case 'daisy': return L(bandPath, LINE, 5.5) + L(bandPath, k.c, 3.5) + flower(264, 425, k.light, 3.8);
+      case 'bangles': return L('M253 416 Q263 422 273 414 ' + bandPath, LINE, 5.5) +
+        L('M253 416 Q263 422 273 414', k.light, 3.5) + L(bandPath, k.c, 3.5);
+      default: return '';
+    }
   }
   function drawEarrings(ctx, id, k) {
     if (id === 'studs') return both(C(124, 186, 4.5, k.c, { stroke: LINE, w: 1.4 }) + C(122.5, 184.5, 1.3, '#FFFFFF'));
@@ -737,7 +817,7 @@
     bottom: BOTTOMS, bottomColor: FABRICS, bottomPattern: PATTERNS,
     dress: DRESSES, dressColor: FABRICS, dressPattern: PATTERNS,
     shoes: SHOES, shoeColor: FABRICS, hat: HATS, hatColor: FABRICS,
-    glasses: GLASSES, necklace: NECKLACES, earrings: EARRINGS, carry: CARRY, bling: FABRICS,
+    glasses: GLASSES, necklace: NECKLACES, bracelet: BRACELETS, earrings: EARRINGS, carry: CARRY, bling: FABRICS,
     wings: WINGS, wingColor: FABRICS, scene: SCENES,
   };
   const DEFAULT = {
@@ -746,7 +826,7 @@
     top: 'blouse', topColor: 'pink', topPattern: 'plain', bottom: 'tutu', bottomColor: 'lilac', bottomPattern: 'plain',
     dress: 'princess', dressColor: 'sky', dressPattern: 'plain', outfit: 'separates',
     shoes: 'maryjanes', shoeColor: 'rose', hat: 'none', hatColor: 'pink',
-    glasses: 'none', necklace: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac',
+    glasses: 'none', necklace: 'none', bracelet: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac',
     scene: 'studio',
   };
   // Tile crops (x y w h in the doll frame) so each wardrobe tile shows the part that changes.
@@ -755,7 +835,7 @@
     hair: '66 30 268 320', fringe: '106 44 188 150',
     top: '96 236 208 200', bottom: '96 352 208 320', dress: '66 236 268 436',
     shoes: '146 550 108 128', hat: '76 -14 248 200',
-    glasses: '114 128 172 88', necklace: '146 226 108 92', earrings: '100 136 200 96',
+    glasses: '114 128 172 88', necklace: '146 226 108 92', bracelet: '239 403 49 49', earrings: '100 136 200 96',
     carry: '40 200 320 320', wings: '0 130 400 380', scene: '-200 -40 800 800',
   };
   const isDressKey = k => k === 'dress' || k === 'dressColor' || k === 'dressPattern';
@@ -804,7 +884,7 @@
       dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: rnd() < 0.45 ? 'dress' : 'separates',
       shoes: pick(real(SHOES)), shoeColor: th[2], hat: maybe(0.55, HATS), hatColor: th[2],
       glasses: maybe(0.25, GLASSES), necklace: maybe(0.4, NECKLACES), earrings: maybe(0.4, EARRINGS), carry: maybe(0.35, CARRY),
-      bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], scene: pick(SCENES),
+      bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], scene: pick(SCENES), bracelet: maybe(0.4, BRACELETS),
     });
   }
 
@@ -825,7 +905,7 @@
   }
   // Draw order, back to front. Each name is one layer that hand-made art can replace later.
   const LAYERS = ['shadow', 'wings', 'backHair', 'legs', 'shoes', 'torso', 'lower', 'forearms', 'upper', 'hands',
-    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'carry'];
+    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'carry', 'bracelet'];
   // The doll alone (no scene), in the 400 x 720 frame. uid keeps gradient/pattern ids unique per <svg>.
   // opts.hide: layer names to leave out (the art template tool uses this for a bald, blank-faced doll).
   function renderDoll(look, uid, opts) {
@@ -852,6 +932,7 @@
       glasses: () => drawGlasses(ctx, s.glasses, ctx.bling),
       hat: () => drawHat(ctx, s.hat, ctx.hat),
       carry: () => drawCarry(ctx, s.carry, ctx.bling),
+      bracelet: () => drawBracelet(s.bracelet, ctx.bling),
     };
     const parts = LAYERS.filter(n => !hide.has(n)).map(n => draw[n]());
     return `<defs>${ctx.defs.join('')}</defs>` + parts.join('');
