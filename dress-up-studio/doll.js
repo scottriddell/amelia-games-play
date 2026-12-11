@@ -96,6 +96,7 @@
     ['rainbow', 'Rainbow', '#F59AC1', { grad: ['#FF8FA3', '#FFB86B', '#FFE27A', '#8EE3A6', '#7EC8F7', '#B79CF2'] }],
     ['candy', 'Candy', '#E3A6E6', { grad: ['#FF9ECB', '#D9A8F0', '#8FC8F7'] }],
     ['sunset', 'Sunset', '#F9A66C', { grad: ['#FFD86E', '#FF9F6B', '#F2709C'] }],
+    ['silver', 'Silver', '#C9CAD6'],
   ]);
   const EYE_COLORS = list([
     ['brown', 'Brown', '#7A4A2A'], ['hazel', 'Hazel', '#9B7B3B'], ['green', 'Green', '#3E9B6B'], ['blue', 'Blue', '#3B7FD1'],
@@ -155,8 +156,11 @@
   function ctxFor(s, uid) {
     const ctx = { s, uid, defs: [] };
     const skin = byId(SKINS, s.skin).c;
-    ctx.skin = skin; ctx.skinLine = mix(skin, LINE, 0.55); ctx.skinShade = shade(skin, 0.14);
+    ctx.skin = skin;
+    ctx.skinLine = mix(skin, LINE, PAINT['body-head'] ? 0.37 : 0.55);
+    ctx.skinShade = shade(skin, 0.14);
     const hc = byId(HAIR_COLORS, s.hairColor);
+    ctx.hairPaintOpacity = hc.grad ? 1 : Math.min(1, 0.55 + lum(hc.c) * 1.5);
     if (hc.grad) {
       const gid = uid + '-hair';
       ctx.defs.push(`<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="430">` +
@@ -203,6 +207,7 @@
   const CURLS_BACK = [[200, 54, 36], [158, 60, 33], [242, 60, 33], [124, 88, 32], [276, 88, 32], [106, 128, 32], [294, 128, 32],
     [98, 172, 32], [302, 172, 32], [102, 216, 31], [298, 216, 31], [110, 256, 29], [290, 256, 29], [124, 290, 27], [276, 290, 27],
     [148, 304, 22], [252, 304, 22]];
+  const CURLY_CAP = 'M124 168 C112 100 152 58 200 58 C248 58 288 100 276 168 C268 140 254 122 236 114 C214 124 186 124 164 114 C146 122 132 140 124 168 Z';
   const CURLS_FRONT = [[148, 114, 17], [174, 104, 18], [200, 100, 18], [226, 104, 18], [252, 114, 17], [130, 142, 14], [270, 142, 14]];
   const HAIRS = list([
     ['long', 'Long'], ['wavy', 'Wavy'], ['bob', 'Bob'], ['pigtails', 'Pigtails'],
@@ -224,49 +229,63 @@
 
   function backHair(ctx) {
     const st = ctx.s.hair, h = ctx.hair, sh = ctx.hairShade;
+    const paint = paintLayer(`hair-${st}-back`, ctx.hairPaintOpacity);
+    const outline = paint ? hairOutline(ctx) : {};
     let m = '';
+    let ties = '';
     if (st === 'long' || st === 'wavy' || st === 'bob') {
-      m += union([BACK[st]], h);
-      if (st !== 'bob') {
+      m += union([BACK[st]], h, outline);
+      if (st !== 'bob' && !paint) {
         m += L('M138 210 C130 290 130 360 136 424', sh, 2.5, 0.8) + L('M262 210 C270 290 270 360 264 424', sh, 2.5, 0.8);
         m += L('M122 260 C118 330 120 380 124 420', sh, 2, 0.6) + L('M278 260 C282 330 280 380 276 420', sh, 2, 0.6);
       }
     } else if (st === 'curly') {
-      m += union([ell(200, 180, 98, 118)].concat(CURLS_BACK.map(([x, y, r]) => circ(x, y, r))), h);
-      for (const [x, y, r] of CURLS_BACK) m += L(`M${x - r * 0.45} ${y + r * 0.1} C${x - r * 0.3} ${y - r * 0.5} ${x + r * 0.4} ${y - r * 0.4} ${x + r * 0.35} ${y + r * 0.2}`, sh, 2.2, 0.8);
+      m += union([ell(200, 180, 98, 118)].concat(CURLS_BACK.map(([x, y, r]) => circ(x, y, r))), h, outline);
+      if (!paint) for (const [x, y, r] of CURLS_BACK) m += L(`M${x - r * 0.45} ${y + r * 0.1} C${x - r * 0.3} ${y - r * 0.5} ${x + r * 0.4} ${y - r * 0.4} ${x + r * 0.35} ${y + r * 0.2}`, sh, 2.2, 0.8);
     } else {
-      m += union([BACK.cap], h);
+      m += union([BACK.cap], h, outline);
       if (st === 'pigtails') {
         const tail = 'M126 132 C92 128 66 164 70 222 C74 276 94 316 116 340 C114 300 112 268 124 232 C132 204 138 168 130 140 Z';
-        m += union(pair(tail), h);
-        m += both(L('M110 170 C92 210 90 260 104 312', sh, 2.2, 0.8) + E(128, 138, 8, 11, ctx.bling.c, { stroke: LINE, w: 2.4 }));
+        m += union(pair(tail), h, outline);
+        if (!paint) m += both(L('M110 170 C92 210 90 260 104 312', sh, 2.2, 0.8));
+        ties = both(E(128, 138, 8, 11, ctx.bling.c, { stroke: LINE, w: 2.4 }));
       } else if (st === 'ponytail') {
         const tail = 'M244 66 C300 50 334 112 320 196 C312 254 324 304 300 356 C290 318 274 292 272 242 C270 192 268 132 244 88 Z';
-        m += union([tail], h) + L('M292 110 C306 170 296 250 302 320', sh, 2.2, 0.8);
+        m += union([tail], h, outline);
+        if (!paint) m += L('M292 110 C306 170 296 250 302 320', sh, 2.2, 0.8);
       } else if (st === 'buns') {
-        m += union([circ(146, 64, 30), circ(254, 64, 30)], h);
-        m += both(L('M134 58 C140 42 160 46 160 62 C160 74 146 76 142 66', sh, 2.4, 0.85));
+        m += union([circ(146, 64, 30), circ(254, 64, 30)], h, outline);
+        if (!paint) m += both(L('M134 58 C140 42 160 46 160 62 C160 74 146 76 142 66', sh, 2.4, 0.85));
       }
     }
-    return m;
+    return m + paint + ties;
   }
 
-  function frontHair(ctx) {
+  // part: undefined = all of it; 'fringe' or 'locks' = just that piece, flat (the art tools use these as masks).
+  function frontHair(ctx, part) {
     const st = ctx.s.hair, h = ctx.hair, sh = ctx.hairShade;
+    if (part === 'fringe') return st === 'curly' ? '' : union([byId(FRINGES, ctx.s.fringe).d], h);
+    if (part === 'locks') {
+      if (st === 'curly') return union([CURLY_CAP].concat(CURLS_FRONT.map(([x, y, r]) => circ(x, y, r))), h);
+      return union(pair(LOCK[st] || LOCK.wisp), h) + (st === 'plaits' ? both(braid(ctx)) : '');
+    }
+    const locksPaint = paintLayer(`hair-${st}-locks`, ctx.hairPaintOpacity);
+    const fringePaint = st === 'curly' ? '' : paintLayer(`fringe-${ctx.s.fringe}`, ctx.hairPaintOpacity);
+    const outline = locksPaint || fringePaint ? hairOutline(ctx) : {};
     let m = '';
     if (st === 'curly') {
-      const cap = 'M124 168 C112 100 152 58 200 58 C248 58 288 100 276 168 C268 140 254 122 236 114 C214 124 186 124 164 114 C146 122 132 140 124 168 Z';
-      m += union([cap].concat(CURLS_FRONT.map(([x, y, r]) => circ(x, y, r))), h);
-      for (const [x, y, r] of CURLS_FRONT) m += L(`M${x - r * 0.45} ${y + r * 0.1} C${x - r * 0.3} ${y - r * 0.5} ${x + r * 0.4} ${y - r * 0.4} ${x + r * 0.35} ${y + r * 0.2}`, sh, 2, 0.8);
+      m += union([CURLY_CAP].concat(CURLS_FRONT.map(([x, y, r]) => circ(x, y, r))), h, outline);
+      if (!locksPaint) for (const [x, y, r] of CURLS_FRONT) m += L(`M${x - r * 0.45} ${y + r * 0.1} C${x - r * 0.3} ${y - r * 0.5} ${x + r * 0.4} ${y - r * 0.4} ${x + r * 0.35} ${y + r * 0.2}`, sh, 2, 0.8);
     } else {
       const fr = byId(FRINGES, ctx.s.fringe);
       const lock = LOCK[st] || LOCK.wisp;
-      m += union([fr.d].concat(pair(lock)), h);
-      m += L('M200 62 C194 80 188 96 186 106', sh, 2.2, 0.7) + L('M224 64 C234 80 240 96 242 110', sh, 2.2, 0.7) + L('M174 66 C164 80 156 96 152 110', sh, 2.2, 0.7);
-      m += both(L('M134 140 C128 170 128 200 130 230', sh, 2, 0.6));
+      m += union([fr.d].concat(pair(lock)), h, outline);
+      if (!fringePaint) m += L('M200 62 C194 80 188 96 186 106', sh, 2.2, 0.7) + L('M224 64 C234 80 240 96 242 110', sh, 2.2, 0.7) + L('M174 66 C164 80 156 96 152 110', sh, 2.2, 0.7);
+      if (!locksPaint) m += both(L('M134 140 C128 170 128 200 130 230', sh, 2, 0.6));
     }
-    m += L('M150 82 C172 68 228 68 250 82', '#FFFFFF', 6, 0.3);
+    if (!fringePaint && !(st === 'curly' && locksPaint)) m += L('M150 82 C172 68 228 68 250 82', '#FFFFFF', 6, 0.3);
     if (st === 'plaits') m += both(braid(ctx));
+    m += locksPaint + fringePaint;
     if (st === 'ponytail') m += E(250, 70, 11, 8, ctx.bling.c, { stroke: LINE, w: 2.4, t: 'rotate(35 250 70)' });
     return m;
   }
@@ -325,7 +344,13 @@
   }
   function cheeks(ctx) {
     switch (ctx.s.cheeks) {
-      case 'blush': return both(E(154, 197, 14, 8, '#FF8FAB', { op: 0.42 }));
+      case 'blush': {
+        if (!PAINT['body-head']) return both(E(154, 197, 14, 8, '#FF8FAB', { op: 0.42 }));
+        const id = ctx.uid + '-blush';
+        ctx.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="#FF8FAB" stop-opacity=".58"/><stop offset="1" stop-color="#FF8FAB" stop-opacity="0"/></radialGradient>`);
+        // Draw both cheeks in doll coordinates so print-style shading stays inside the face.
+        return E(154, 197, 17, 10, `url(#${id})`) + E(246, 197, 17, 10, `url(#${id})`);
+      }
       case 'freckles': return both([[148, 192], [156, 197], [163, 191], [153, 201], [143, 199]].map(([x, y]) => C(x, y, 1.7, shade(ctx.skin, 0.4), { op: 0.75 })).join('')) +
         both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.2 }));
       case 'hearts': return both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.25 }) + F(heart(153, 196, 5.5), '#FF6F9F', 0.9));
@@ -335,14 +360,12 @@
   }
   function head(ctx) {
     const sk = ctx.skin, sl = ctx.skinLine;
-    let m = both(P('M131 158 C118 154 112 176 121 187 C125 193 132 191 134 186 Z', sk, { stroke: sl }) + L('M125 168 C121 173 123 180 127 182', sl, 2, 0.7));
-    m += P(FACE, sk, { stroke: sl });
-    m += cheeks(ctx);
-    m += both(L('M156 140 C162 134 172 133 182 137', ctx.brow, 3.2));
-    m += eyes(ctx);
-    m += L('M197 193 Q200 196 203 193', sl, 2.4);
-    m += mouth(ctx);
-    return m;
+    return both(P('M131 158 C118 154 112 176 121 187 C125 193 132 191 134 186 Z', sk, { stroke: sl }) + L('M125 168 C121 173 123 180 127 182', sl, 2, 0.7)) +
+      P(FACE, sk, { stroke: sl });
+  }
+  function face(ctx) {
+    return cheeks(ctx) + both(L('M156 140 C162 134 172 133 182 137', ctx.brow, 3.2)) + eyes(ctx) +
+      L('M197 193 Q200 196 203 193', ctx.skinLine, 2.4) + mouth(ctx);
   }
 
   /* ---------- body ---------- */
@@ -787,30 +810,50 @@
 
   /* ---------- rendering ---------- */
   let seq = 0;
+  const PAINT = root.DressUpPaint || {};
+  function hairOutline(ctx) {
+    const color = byId(HAIR_COLORS, ctx.s.hairColor);
+    return { stroke: shade(color.c || color.grad[0], 0.42) };
+  }
+  // Transparent shading sits on the vector colours, including the rainbow
+  // gradients. The silhouette still draws while paint loads or when it is absent.
+  function paintLayer(name, opacity = 1) {
+    const frame = PAINT[name];
+    if (!frame) return '';
+    const [x, y, width, height] = frame;
+    return `<image href="paint/${name}.png" x="${x}" y="${y}" width="${width}" height="${height}"${opA(r1(opacity))}/>`;
+  }
+  // Draw order, back to front. Each name is one layer that hand-made art can replace later.
+  const LAYERS = ['shadow', 'wings', 'backHair', 'legs', 'shoes', 'torso', 'lower', 'forearms', 'upper', 'hands',
+    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'carry'];
   // The doll alone (no scene), in the 400 x 720 frame. uid keeps gradient/pattern ids unique per <svg>.
-  function renderDoll(look, uid) {
+  // opts.hide: layer names to leave out (the art template tool uses this for a bald, blank-faced doll).
+  function renderDoll(look, uid, opts) {
     const s = normalise(look);
     const ctx = ctxFor(s, uid || 'd' + (++seq));
     const dress = s.outfit === 'dress';
-    const parts = [
-      E(200, 672, 62, 9, '#2A1B33', { op: 0.13 }),
-      drawWings(ctx, s.wings, ctx.wing),
-      backHair(ctx),
-      bodySkin(ctx),
-      both(drawShoe(ctx, s.shoes, ctx.shoe)),
-      torsoSkin(ctx),
-      dress ? dressSkirt(ctx, s.dress, ctx.dress) : drawBottom(ctx, s.bottom, ctx.bottom),
-      forearms(ctx),
-      dress ? dressTop(ctx, s.dress, ctx.dress) : drawTop(ctx, s.top, ctx.top),
-      hands(ctx),
-      drawNecklace(ctx, s.necklace, ctx.bling),
-      head(ctx),
-      frontHair(ctx),
-      drawEarrings(ctx, s.earrings, ctx.bling),
-      drawGlasses(ctx, s.glasses, ctx.bling),
-      drawHat(ctx, s.hat, ctx.hat),
-      drawCarry(ctx, s.carry, ctx.bling),
-    ];
+    const hide = new Set((opts && opts.hide) || []);
+    const draw = {
+      shadow: () => E(200, 672, 62, 9, '#2A1B33', { op: 0.13 }),
+      wings: () => drawWings(ctx, s.wings, ctx.wing),
+      backHair: () => backHair(ctx),
+      legs: () => bodySkin(ctx) + paintLayer('body-legs'),
+      shoes: () => both(drawShoe(ctx, s.shoes, ctx.shoe)),
+      torso: () => torsoSkin(ctx) + paintLayer('body-torso'),
+      lower: () => (dress ? dressSkirt(ctx, s.dress, ctx.dress) : drawBottom(ctx, s.bottom, ctx.bottom)),
+      forearms: () => forearms(ctx) + paintLayer('body-forearms'),
+      upper: () => (dress ? dressTop(ctx, s.dress, ctx.dress) : drawTop(ctx, s.top, ctx.top)),
+      hands: () => hands(ctx) + paintLayer('body-hands'),
+      necklace: () => drawNecklace(ctx, s.necklace, ctx.bling),
+      head: () => head(ctx) + paintLayer('body-head'),
+      face: () => face(ctx),
+      frontHair: () => frontHair(ctx, opts && opts.frontPart),
+      earrings: () => drawEarrings(ctx, s.earrings, ctx.bling),
+      glasses: () => drawGlasses(ctx, s.glasses, ctx.bling),
+      hat: () => drawHat(ctx, s.hat, ctx.hat),
+      carry: () => drawCarry(ctx, s.carry, ctx.bling),
+    };
+    const parts = LAYERS.filter(n => !hide.has(n)).map(n => draw[n]());
     return `<defs>${ctx.defs.join('')}</defs>` + parts.join('');
   }
   function renderScene(look, uid) {
@@ -836,7 +879,7 @@
   }
 
   root.DressUp = {
-    LISTS, DEFAULT, VIEWS, MAX_PHOTOS,
+    LISTS, DEFAULT, VIEWS, LAYERS, MAX_PHOTOS,
     STORAGE: { look: 'dus-look', photos: 'dus-photos', sound: 'dus-sound' },
     normalise, apply, isWorn, defaultLook, randomLook, normalisePhotos,
     renderDoll, renderScene, renderSwatch, swatchCss,

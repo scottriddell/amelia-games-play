@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-4';
+const VERSION = 'amelias-hub-5';
 const FILES = [
   './',
   'index.html',
@@ -20,6 +20,31 @@ const FILES = [
   'kitten-party/index.html',
   'dress-up-studio/index.html',
   'dress-up-studio/doll.js',
+  'dress-up-studio/paint.js',
+  'dress-up-studio/paint/body-forearms.png',
+  'dress-up-studio/paint/body-hands.png',
+  'dress-up-studio/paint/body-head.png',
+  'dress-up-studio/paint/body-legs.png',
+  'dress-up-studio/paint/body-torso.png',
+  'dress-up-studio/paint/fringe-bangs.png',
+  'dress-up-studio/paint/fringe-middle.png',
+  'dress-up-studio/paint/fringe-side.png',
+  'dress-up-studio/paint/hair-bob-back.png',
+  'dress-up-studio/paint/hair-bob-locks.png',
+  'dress-up-studio/paint/hair-buns-back.png',
+  'dress-up-studio/paint/hair-buns-locks.png',
+  'dress-up-studio/paint/hair-curly-back.png',
+  'dress-up-studio/paint/hair-curly-locks.png',
+  'dress-up-studio/paint/hair-long-back.png',
+  'dress-up-studio/paint/hair-long-locks.png',
+  'dress-up-studio/paint/hair-pigtails-back.png',
+  'dress-up-studio/paint/hair-pigtails-locks.png',
+  'dress-up-studio/paint/hair-plaits-back.png',
+  'dress-up-studio/paint/hair-plaits-locks.png',
+  'dress-up-studio/paint/hair-ponytail-back.png',
+  'dress-up-studio/paint/hair-ponytail-locks.png',
+  'dress-up-studio/paint/hair-wavy-back.png',
+  'dress-up-studio/paint/hair-wavy-locks.png',
   'dress-up-studio/studio.js'
 ];
 
