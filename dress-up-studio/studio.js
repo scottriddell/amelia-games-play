@@ -65,6 +65,9 @@
   const swatches = (key, label) => ({ type: 'swatches', key, label });
   const patterns = (key, colorKey, label) => ({ type: 'patterns', key, colorKey, label });
   const TABS = [
+    { id: 'show', icon: '💌', label: 'Show', sections: [
+      tiles('scene', 'Pick an invitation', { ids: DU.INVITATIONS, view: '-30 24 460 670', invitations: true }),
+      { type: 'picnic', label: 'Picnic outfit' }] },
     { id: 'me', icon: '🙂', label: 'Me', sections: [swatches('skin', 'Skin'), tiles('eyes', 'Eyes', { wide: true }), swatches('eyeColor', 'Eye colour'),
       tiles('mouth', 'Mouth'), swatches('lips', 'Lips'), tiles('cheeks', 'Cheeks', { wide: true })] },
     { id: 'hair', icon: '💇', label: 'Hair', sections: [tiles('hair', 'Hair style'), swatches('hairColor', 'Hair colour'), tiles('fringe', 'Fringe', { wide: true })] },
@@ -118,6 +121,7 @@
       if (sec.type === 'tiles') box.append(buildTiles(sec));
       else if (sec.type === 'swatches') box.append(buildSwatches(sec));
       else if (sec.type === 'patterns') box.append(buildPatterns(sec));
+      else if (sec.type === 'picnic') box.append(buildPicnicSet());
       else box.append(buildPhotos());
       panel.append(box);
     }
@@ -126,13 +130,16 @@
 
   function buildTiles(sec) {
     const grid = document.createElement('div'); grid.className = 'tiles' + (sec.wide ? ' wide' : '');
-    const view = DU.VIEWS[sec.key];
-    for (const item of DU.LISTS[sec.key]) {
+    if (sec.invitations) grid.classList.add('invitations');
+    const view = sec.view || DU.VIEWS[sec.key];
+    const items = DU.LISTS[sec.key];
+    for (const item of sec.ids ? items.filter(item => sec.ids.includes(item.id)) : items) {
       const b = button('tile', item.name), pic = svg(view), word = document.createElement('span');
       word.textContent = item.name; b.append(pic, word);
       b.addEventListener('click', () => {
         const off = OPTIONAL.has(sec.key) && item.id !== 'none' && DU.isWorn(look, sec.key, item.id);
         change(sec.key, off ? 'none' : item.id);
+        if (sec.invitations) say('Dress up, then tap Photo! 📷');
       });
       const uid = `t-${sec.key}-${item.id}`;
       live.push(() => {
@@ -143,6 +150,25 @@
       grid.append(b);
     }
     return grid;
+  }
+  function buildPicnicSet() {
+    const wrap = document.createElement('div');
+    const description = document.createElement('p');
+    description.className = 'picnic-description';
+    description.textContent = 'Gingham skirt, straw bag and daisy sandals.';
+    const wear = button('act picnic-wear', 'Wear picnic set');
+    wear.textContent = 'Wear picnic set';
+    wear.addEventListener('click', () => {
+      const outfit = DU.wearPicnicSet(look);
+      if (Object.keys(outfit).some(key => outfit[key] !== look[key])) {
+        remember();
+        look = outfit;
+        saved('Picnic set on!');
+        chime([659.25, 783.99]);
+      }
+    });
+    wrap.append(description, wear);
+    return wrap;
   }
   function buildSwatches(sec) {
     const row = document.createElement('div'); row.className = 'swatches';

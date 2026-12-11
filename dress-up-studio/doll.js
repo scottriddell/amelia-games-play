@@ -446,7 +446,8 @@
   }
   const tier = (top, hemY, w, n) => `M${200 - top} 366 L${200 + top} 366 C${200 + top + 10} ${366 + (hemY - 366) * 0.4} ${200 + w - 6} ${hemY - 16} ${200 + w} ${hemY}` + scallop(200 + w, 200 - w, hemY, n, 14) + ` C${200 - w + 6} ${hemY - 16} ${200 - top - 10} ${366 + (hemY - 366) * 0.4} ${200 - top} 366 Z`;
   const WAIST = 'M165 362 L235 362 L236 378 L164 378 Z';
-  const BOTTOMS = list([['skirt', 'Skirt'], ['pleats', 'Pleated'], ['tutu', 'Tutu'], ['shorts', 'Shorts'], ['jeans', 'Trousers'], ['leggings', 'Leggings']]);
+  const BOTTOMS = list([['skirt', 'Skirt'], ['pleats', 'Pleated'], ['tutu', 'Tutu'], ['shorts', 'Shorts'], ['jeans', 'Trousers'], ['leggings', 'Leggings'],
+    ['picnic-skirt', 'Picnic skirt']]);
   function drawBottom(ctx, id, k) {
     let m = '';
     if (id === 'pleats') {
@@ -458,6 +459,10 @@
       m += cloth(tier(34, 446, 80, 8), k);
       m += cloth(tier(34, 420, 64, 7), { c: k.light, over: k.over });
       m += P(WAIST, k.dark);
+    } else if (id === 'picnic-skirt') {
+      m += cloth('M168 366 L232 366 C237 402 252 449 265 476 C232 492 168 492 135 476 C148 449 163 402 168 366 Z', k);
+      m += L('M144 467 C171 480 229 480 256 467', k.light, 5) + P(WAIST, k.dark);
+      m += both(L('M171 388 Q181 399 187 389', k.dark, 2.2)) + P(heart(200, 370, 5), k.light, { w: 1.6 });
     } else if (id === 'shorts') {
       m += cloth('M166 366 L234 366 C238 390 242 420 244 452 L205 456 C204 440 202 428 200 420 C198 428 196 440 195 456 L156 452 C158 420 162 390 166 366 Z', k);
       m += both(L('M158 444 L196 448', k.dark, 2.4, 0.8)) + P(WAIST, k.dark) + L('M200 378 L200 412', k.dark, 2, 0.7);
@@ -530,7 +535,8 @@
   }
 
   /* ---------- shoes ---------- */
-  const SHOES = list([['sneakers', 'Trainers'], ['maryjanes', 'Party shoes'], ['boots', 'Boots'], ['wellies', 'Gumboots'], ['sandals', 'Sandals'], ['slippers', 'Bunny slippers'], ['none', 'Bare feet']]);
+  const SHOES = list([['sneakers', 'Trainers'], ['maryjanes', 'Party shoes'], ['boots', 'Boots'], ['wellies', 'Gumboots'], ['sandals', 'Sandals'], ['slippers', 'Bunny slippers'], ['none', 'Bare feet'],
+    ['daisy-sandals', 'Daisy sandals']]);
   function drawShoe(ctx, id, k) {
     const sole = lum(k.c) > 0.85 ? '#E6DCE8' : '#FFFFFF';
     if (id === 'sneakers') return P('M166 655 C165 644 173 638 181 638 C190 638 197 644 197 655 L197 662 L166 662 Z', k.c) +
@@ -546,6 +552,9 @@
     if (id === 'slippers') return P(ell(181, 658, 19, 13), k.c) +
       P('M172 648 C164 632 168 622 174 626 C178 630 178 640 177 648 Z', k.c, { w: 2.4 }) + P('M186 648 C186 636 190 624 196 628 C200 634 194 642 190 649 Z', k.c, { w: 2.4 }) +
       C(175, 657, 2, DARK) + C(187, 657, 2, DARK) + E(181, 662, 3, 2, '#F48FA8') + F('M173 645 C171 637 172 632 174 633 C176 636 176 641 175 645 Z', '#FFB3CB');
+    if (id === 'daisy-sandals') return E(181, 667, 16, 4, k.dark, { stroke: LINE, w: 2 }) +
+      L('M174 639 L190 641 M168 655 Q181 643 194 655', LINE, 6) +
+      L('M174 639 L190 641 M168 655 Q181 643 194 655', k.c, 3.8) + flower(181, 651, PEARL, 4.4);
     return '';
   }
 
@@ -633,7 +642,7 @@
     ['star', 'Star pendant'], ['moon', 'Moon pendant'], ['daisy', 'Daisy necklace'], ['rainbow', 'Rainbow beads'], ['gem', 'Gem pendant']]);
   const BRACELETS = list([['none', 'None'], ['charm', 'Heart charm'], ['beads', 'Candy beads'], ['daisy', 'Daisy bracelet'], ['bangles', 'Double bangles']]);
   const EARRINGS = list([['none', 'None'], ['studs', 'Studs'], ['hoops', 'Hoops'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
-  const CARRY = list([['none', 'None'], ['bag', 'Handbag'], ['wand', 'Magic wand'], ['balloon', 'Balloon']]);
+  const CARRY = list([['none', 'None'], ['bag', 'Handbag'], ['wand', 'Magic wand'], ['balloon', 'Balloon'], ['straw-bag', 'Straw bag']]);
   const WINGS = list([['none', 'None'], ['fairy', 'Fairy'], ['butterfly', 'Butterfly'], ['angel', 'Angel']]);
 
   function drawGlasses(ctx, id, k) {
@@ -745,6 +754,11 @@
     if (id === 'balloon') return L('M268 438 C282 400 298 340 322 284', LINE, 1.6, 0.75) + P('M316 286 L322 278 L326 288 Z', k.c, { w: 1.6 }) +
       P(heart(322, 250, 26), k.c, { w: 2.6 }) + E(306, 236, 5, 9, '#FFFFFF', { op: 0.55, t: 'rotate(-30 306 236)' }) +
       `<g transform="${MIRROR}">${hand}</g>`;
+    if (id === 'straw-bag') return L('M111 471 C107 430 150 430 146 471', LINE, 7) +
+      L('M111 471 C107 430 150 430 146 471', k.c, 4.2) + hand +
+      P('M100 465 Q129 473 158 465 L153 495 Q130 509 105 495 Z', '#E9BC7F') +
+      L('M104 475 Q129 483 155 475 M105 482 Q129 491 154 482 M106 490 Q130 498 153 490', '#B67F51', 1.5) +
+      L('M100 465 Q129 473 158 465', k.c, 5) + flower(145, 480, k.light, 4.5);
     return '';
   }
 
@@ -755,6 +769,49 @@
   const cloud = (x, y, s) => F(`M${x - 40 * s} ${y} C${x - 44 * s} ${y - 22 * s} ${x - 16 * s} ${y - 30 * s} ${x - 6 * s} ${y - 18 * s} C${x} ${y - 40 * s} ${x + 34 * s} ${y - 36 * s} ${x + 30 * s} ${y - 14 * s} C${x + 50 * s} ${y - 16 * s} ${x + 52 * s} ${y + 4 * s} ${x + 36 * s} ${y + 6 * s} L${x - 36 * s} ${y + 6 * s} C${x - 50 * s} ${y + 6 * s} ${x - 52 * s} ${y - 2 * s} ${x - 40 * s} ${y} Z`, '#FFFFFF', 0.92);
   const tree = (x, y, s, leaf) => P(`M${x - 10 * s} ${y} L${x - 8 * s} ${y - 90 * s} L${x + 8 * s} ${y - 90 * s} L${x + 10 * s} ${y} Z`, '#9C6B4A', { w: 2.4 }) +
     union([circ(x, y - 130 * s, 50 * s), circ(x - 40 * s, y - 100 * s, 36 * s), circ(x + 40 * s, y - 100 * s, 36 * s)], leaf, { w: 2.4 });
+  const RAINBOW = ['#FF9FAF', '#FFC49B', '#FFE59C', '#A0DFB9', '#A9DAF6', '#C8B6ED'];
+  function picnicScene(uid) {
+    const blanket = 'M-185 616 L95 616 L154 717 L-252 717 Z';
+    return `<defs>${SKY(uid + '-sky', '#ABDDE8', '#FFF5D6')}${patternDef(uid + '-blanket', 'checks', '#E47088')}</defs>` +
+      BIG(`url(#${uid}-sky)`) + C(309, 165, 44, '#FFE18A') + cloud(45, 180, 1) + cloud(355, 273, 0.9) +
+      E(-80, 597, 410, 161, '#ADCF9B') + E(475, 620, 390, 164, '#BCDAA8') + FLOOR('#9AC18D', 590) +
+      tree(-85, 570, 1.45, '#76A97F') + tree(390, 577, 1.5, '#86B889') + E(200, 689, 250, 56, '#ABD197') +
+      P(blanket, '#E47088', { stroke: '#9A5366', w: 2 }) + F(blanket, `url(#${uid}-blanket)`) +
+      E(51, 636, 40, 9, '#C26B7A', { op: 0.55 }) +
+      C(27, 555, 14, '#B58763', { stroke: LINE, w: 2.2 }) + C(75, 555, 14, '#B58763', { stroke: LINE, w: 2.2 }) +
+      C(27, 555, 7, '#E8B08D') + C(75, 555, 7, '#E8B08D') +
+      E(29, 627, 18, 12, '#BA8966', { stroke: LINE, w: 2 }) + E(73, 627, 18, 12, '#BA8966', { stroke: LINE, w: 2 }) +
+      E(51, 609, 26, 28, '#BA8966', { stroke: LINE, w: 2.4 }) + C(51, 575, 27, '#C59369', { stroke: LINE, w: 2.4 }) +
+      C(42, 571, 2.6, DARK) + C(60, 571, 2.6, DARK) + E(51, 583, 13, 10, '#F2CCA9') + E(51, 579, 5, 3, DARK) +
+      P(heart(51, 611, 9), '#F6A8B8', { w: 1.7 }) +
+      [[326, 612], [360, 643], [298, 668], [411, 602], [-68, 688]].map(([x, y]) => flower(x, y, '#FFFCF5', 5)).join('');
+  }
+  function rainbowScene(uid) {
+    return `<defs>${SKY(uid + '-sky', '#C0C5F1', '#F9E9F7')}</defs>` + BIG(`url(#${uid}-sky)`) +
+      RAINBOW.map((colour, i) => {
+        const radius = 181 - i * 13;
+        return L(`M${200 - radius} 481 L${200 - radius} 317 A${radius} ${radius} 0 0 1 ${200 + radius} 317 L${200 + radius} 481`, colour, 13);
+      }).join('') +
+      cloud(8, 486, 1.4) + cloud(384, 488, 1.3) + cloud(-107, 346, 1.2) + cloud(511, 286, 1.3) +
+      FLOOR('#DDD2F2', 574) + P('M116 574 L284 574 L376 752 L24 752 Z', '#F8C9E2', { stroke: '#C789BC', w: 2.5 }) +
+      L('M129 587 L56 740 M271 587 L344 740', '#FFEBF6', 3) +
+      [[104, 584], [87, 624], [65, 670]].map(([x, y]) => both(F(sparkle(x, y, 8), '#FFF6CA'))).join('') +
+      [[37, 151], [353, 168], [330, 392], [87, 372]].map(([x, y]) => F(sparkle(x, y, 9), '#FFFFFF', 0.85)).join('');
+  }
+  function moonlightScene(uid) {
+    return `<defs>${SKY(uid + '-sky', '#20284C', '#765985')}</defs>` + BIG(`url(#${uid}-sky)`) +
+      C(315, 184, 56, '#FFE4AA', { op: 0.15 }) + C(315, 184, 41, '#FFF0C8') +
+      E(303, 171, 8, 6, '#F1D8AC') + E(329, 193, 6, 4, '#F1D8AC') +
+      [[29, 124], [91, 174], [172, 125], [239, 188], [116, 264], [55, 346], [345, 302], [385, 107],
+        [-120, 172], [-58, 255], [474, 172], [520, 115]].map(([x, y], i) => F(sparkle(x, y, 4 + i % 3 * 2), '#FFF2C4', 0.82)).join('') +
+      E(-75, 616, 400, 167, '#564770') + E(502, 626, 380, 172, '#64507A') + FLOOR('#BC9ABE', 581) +
+      L('M-900 568 L900 568 M-900 548 L900 548', '#DFB7CF', 6) +
+      [-430, -340, -250, -160, -70, 20, 110, 200, 290, 380, 470, 560, 650, 740].map(x =>
+        L(`M${x} 548 L${x} 580`, '#DFB7CF', 5)).join('') +
+      E(200, 692, 140, 36, '#E1BFD2') + E(200, 692, 122, 27, '#EDCCDC') +
+      both(L('M56 602 L56 511', '#735B79', 5) + C(56, 504, 17, '#FFDDA0', { op: 0.24 }) +
+        P('M43 494 L69 494 L65 516 L47 516 Z', '#FFE8AB', { stroke: '#735B79', w: 2 }) + L('M42 493 L56 481 L70 493 Z', '#735B79', 3));
+  }
   const SCENES = [
     { id: 'studio', name: 'Studio', draw: u => `<defs>${SKY(u + '-sky', '#FCE4F0', '#F1ECFF')}<radialGradient id="${u}-glow"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>` +
       BIG(`url(#${u}-sky)`) + C(200, 330, 320, `url(#${u}-glow)`) + FLOOR('#F3DCEA') + E(200, 678, 200, 34, '#FFFFFF', { op: 0.6 }) +
@@ -807,7 +864,16 @@
       m += E(-200, 620, 460, 110, '#2C3366') + E(560, 630, 480, 120, '#283062') + FLOOR('#232A55', 594);
       return m + [[30, 560], [380, 540], [-100, 620], [520, 600], [90, 690], [330, 700]].map(([x, y]) => C(x, y, 9, '#FFE27A', { op: 0.25 }) + C(x, y, 3, '#FFF6B0')).join('');
     } },
+    { id: 'teddy-picnic', name: 'Teddy’s Picnic', draw: picnicScene },
+    { id: 'rainbow-runway', name: 'Rainbow Runway', draw: rainbowScene },
+    { id: 'moonlight-ball', name: 'Moonlight Ball', draw: moonlightScene },
   ];
+
+  const INVITATIONS = ['teddy-picnic', 'rainbow-runway', 'moonlight-ball'];
+  const PICNIC_SET = {
+    bottom: 'picnic-skirt', bottomColor: 'rose', bottomPattern: 'checks',
+    shoes: 'daisy-sandals', shoeColor: 'rose', carry: 'straw-bag',
+  };
 
   /* ---------- catalogue & rules ---------- */
   const LISTS = {
@@ -960,9 +1026,10 @@
   }
 
   root.DressUp = {
-    LISTS, DEFAULT, VIEWS, LAYERS, MAX_PHOTOS,
+    LISTS, DEFAULT, VIEWS, LAYERS, MAX_PHOTOS, INVITATIONS,
     STORAGE: { look: 'dus-look', photos: 'dus-photos', sound: 'dus-sound' },
     normalise, apply, isWorn, defaultLook, randomLook, normalisePhotos,
+    wearPicnicSet: look => normalise({ ...look, ...PICNIC_SET, outfit: 'separates' }),
     renderDoll, renderScene, renderSwatch, swatchCss,
     _internal: { mirrorPath, mix, shade, tint, lum },
   };

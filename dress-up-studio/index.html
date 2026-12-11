@@ -101,6 +101,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .tile svg { display: block; width: 100%; height: auto; border-radius: 11px; background: #FBF4F9; }
 .tile span { font-size: 0.82rem; font-weight: 700; line-height: 1.15; text-align: center; }
 .tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.tiles.invitations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles.invitations .tile { min-width: 0; }
+.tiles.invitations .tile span { margin: auto 0; padding: 4px 0 1px; }
+.picnic-description { color: var(--ink-soft); margin: 0 2px 10px; font-weight: 700; }
+.picnic-wear { width: 100%; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid var(--edge); overflow: hidden; }
 .swatch svg { display: block; width: 100%; height: 100%; }
@@ -119,6 +124,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 @media (max-width: 699px) {
   .act { font-size: 0.95rem; min-height: 48px; }
   .stage { height: 40vh; height: 40dvh; }
+  .invitations .tile svg { max-height: 120px; }
 }
 @media (min-width: 700px) {
   .app {
