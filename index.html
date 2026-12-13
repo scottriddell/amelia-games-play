@@ -31,17 +31,20 @@
 }
 html {
   background: var(--page);
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
   -webkit-text-size-adjust: 100%;
 }
+/* The games sit in the middle of the screen when they fit, and scroll from the top when they don't. */
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-read);
-  padding: 28px max(18px, env(safe-area-inset-right, 0px)) 44px max(18px, env(safe-area-inset-left, 0px));
+  padding: calc(22px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
   -webkit-tap-highlight-color: transparent;
 }
 img {
@@ -51,46 +54,36 @@ img {
   display: none !important;
 }
 .hub {
-  max-width: 860px;
+  width: 100%;
+  max-width: 1360px;
   margin: 0 auto;
 }
 .hero {
   text-align: center;
-  margin: 0 0 26px;
+  margin: 0 0 16px;
 }
 h1 {
   font-family: var(--font-title);
   font-weight: 600;
-  font-size: clamp(2.1rem, 6.2vw, 3.15rem);
+  font-size: clamp(2rem, 5vw, 2.75rem);
   line-height: 1.1;
   letter-spacing: -0.01em;
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   color: var(--ink);
 }
 .subtitle {
   margin: 0;
   font-family: var(--font-read);
-  font-size: clamp(1rem, 2.5vw, 1.15rem);
+  font-size: clamp(1rem, 2.2vw, 1.12rem);
   line-height: 1.4;
   color: var(--ink-soft);
 }
+/* Every game fits one iPad screen: 2 columns on a phone, 3 on a portrait iPad, 4 on a landscape iPad or
+   a computer. The newest game gets the wide card (.card-new), which also fills every row for seven games. */
 .grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 22px;
-}
-@media (min-width: 680px) {
-  body {
-    padding-top: 34px;
-    padding-bottom: 52px;
-  }
-  .hero {
-    margin-bottom: 30px;
-  }
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 .card {
   display: flex;
@@ -98,9 +91,9 @@ h1 {
   background: var(--card);
   color: var(--ink);
   text-decoration: none;
-  border-radius: 26px;
+  border-radius: 24px;
   border: 3px solid var(--accent);
-  box-shadow: 0 7px 0 var(--accent-edge), 0 14px 28px rgba(44, 42, 74, 0.08);
+  box-shadow: 0 6px 0 var(--accent-edge), 0 12px 24px rgba(44, 42, 74, 0.08);
   overflow: hidden;
   touch-action: manipulation;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
@@ -130,6 +123,11 @@ h1 {
   --accent-tint: #E3F5F3;
   --accent-edge: #A7DDD6;
 }
+.card-bakery {
+  --accent: #9A5434;
+  --accent-tint: #FDEDF2;
+  --accent-edge: #E7C2B0;
+}
 .card-hatchery {
   --accent: var(--hatchery);
   --accent-tint: #ECF4FA;
@@ -138,7 +136,7 @@ h1 {
 @media (hover: hover) {
   .card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 9px 0 var(--accent-edge), 0 18px 32px rgba(44, 42, 74, 0.11);
+    box-shadow: 0 8px 0 var(--accent-edge), 0 16px 30px rgba(44, 42, 74, 0.11);
   }
 }
 .card:active {
@@ -174,31 +172,30 @@ h1 {
 .card-body {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   flex: 1 1 auto;
   gap: 8px;
-  padding: 18px 20px 20px;
+  padding: 9px 10px 11px;
 }
 .card-title {
   margin: 0;
   font-family: var(--font-title);
   font-weight: 600;
-  font-size: clamp(1.32rem, 2.9vw, 1.62rem);
+  font-size: 1.05rem;
   line-height: 1.2;
+  text-align: center;
   color: var(--ink);
 }
 .card-desc {
   margin: 0;
   font-family: var(--font-read);
   font-weight: 400;
-  font-size: clamp(0.98rem, 2vw, 1.08rem);
+  font-size: 1rem;
   line-height: 1.42;
   color: var(--ink-soft);
 }
-.card-footer {
-  margin-top: auto;
-  padding-top: 8px;
-}
 .card-pill {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -214,6 +211,76 @@ h1 {
 .card-pill svg {
   flex: none;
 }
+/* The newest game: picture on top on a phone, picture beside the words on an iPad. */
+.card-new {
+  grid-column: 1 / -1;
+}
+.card-new .card-body {
+  justify-content: flex-start;
+  padding: 14px 16px 16px;
+}
+.card-new .card-title {
+  font-size: 1.45rem;
+  text-align: left;
+}
+@media (min-width: 700px) {
+  body {
+    padding-top: calc(26px + env(safe-area-inset-top, 0px));
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .card-title {
+    font-size: 1.2rem;
+  }
+  .card-new {
+    flex-direction: row;
+  }
+  .card-new .card-banner {
+    flex: 0 0 52%;
+    border-bottom: 0;
+    border-right: 3px solid var(--accent-edge);
+  }
+  .card-new .card-body {
+    justify-content: center;
+    gap: 12px;
+    padding: 22px 26px;
+  }
+  .card-new .card-title {
+    font-size: 2rem;
+  }
+  .card-new .card-desc {
+    font-size: 1.15rem;
+  }
+}
+@media (min-width: 1000px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .card-title {
+    font-size: 1.32rem;
+  }
+  .card-new {
+    grid-column: span 2;
+  }
+  /* Here the wide card shares its row with two small ones: the picture fills the height they set. */
+  .card-new .card-banner {
+    flex-basis: 56%;
+    aspect-ratio: auto;
+  }
+  .card-new .card-body {
+    gap: 10px;
+    padding: 16px 18px;
+  }
+  .card-new .card-title {
+    font-size: 1.62rem;
+  }
+  .card-new .card-desc {
+    font-size: 1.02rem;
+  }
+}
 </style>
 </head>
 <body>
@@ -223,16 +290,23 @@ h1 {
     <p class="subtitle">Pick a game to play.</p>
   </header>
   <nav class="grid" aria-label="Games">
+    <a class="card card-bakery card-new" href="magical-bakery/index.html">
+      <div class="card-banner">
+        <img src="assets/hub-bakery.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+      </div>
+      <div class="card-body">
+        <h2 class="card-title">Amelia’s Magical Bakery</h2>
+        <p class="card-desc">Bake magical treats for animal friends, then decorate them.</p>
+        <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
+      </div>
+    </a>
+
     <a class="card card-ruby" href="ruby-rainbow-rescue/index.html">
       <div class="card-banner">
         <img src="assets/hub-ruby.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
       </div>
       <div class="card-body">
         <h2 class="card-title">Ruby’s Rainbow Rescue</h2>
-        <p class="card-desc">Fly Ruby to rescue puppies and kittens.</p>
-        <div class="card-footer">
-          <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
-        </div>
       </div>
     </a>
 
@@ -242,10 +316,6 @@ h1 {
       </div>
       <div class="card-body">
         <h2 class="card-title">Unicorn Hair Salon</h2>
-        <p class="card-desc">Style manes and add sparkly stickers.</p>
-        <div class="card-footer">
-          <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
-        </div>
       </div>
     </a>
 
@@ -255,10 +325,6 @@ h1 {
       </div>
       <div class="card-body">
         <h2 class="card-title">Kathryn’s Kitten Party</h2>
-        <p class="card-desc">Decorate the room for a kitten party.</p>
-        <div class="card-footer">
-          <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
-        </div>
       </div>
     </a>
 
@@ -268,20 +334,15 @@ h1 {
       </div>
       <div class="card-body">
         <h2 class="card-title">Magic Baby Hatchery</h2>
-        <p class="card-desc">Hatch magical babies, play games, and visit the castle.</p>
-        <div class="card-footer">
-          <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
-        </div>
       </div>
     </a>
+
     <a class="card card-dance" href="dragon-dance/index.html">
       <div class="card-banner">
         <img src="dragon-dance/dragon.svg" alt="" width="420" height="300" decoding="async">
       </div>
       <div class="card-body">
         <h2 class="card-title">Dragon Dance</h2>
-        <p class="card-desc">Make a little dragon wiggle, spin, and steal the show.</p>
-        <div class="card-footer"><span class="card-pill" aria-hidden="true">Play</span></div>
       </div>
     </a>
 
@@ -291,10 +352,6 @@ h1 {
       </div>
       <div class="card-body">
         <h2 class="card-title">Dress-Up Studio</h2>
-        <p class="card-desc">Pick hair, clothes, wings and sparkles, then take a photo.</p>
-        <div class="card-footer">
-          <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
-        </div>
       </div>
     </a>
   </nav>

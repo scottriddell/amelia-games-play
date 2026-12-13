@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Magical Bakery">
+<meta name="theme-color" content="#FBEFE6">
+<title>Amelia’s Magical Bakery</title>
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* One 1200 x 900 safe area in the middle of a stage that is 900 tall and 1200-1600 wide, scaled to fit the screen.
+   Art-aligned things live in .safe (centred); the round corner buttons hug the stage edges. */
+:root {
+  color-scheme: light;
+  --ink: #4A2E25;
+  --ink-soft: #7A5B50;
+  --cream: #FFF9F1;
+  --edge: #EBD3C3;
+  --pink: #E8648F;
+  --pink-d: #B9436A;
+  --mint: #5DBB94;
+  --mint-d: #3E8F6E;
+  --font-title: "Fredoka", "Trebuchet MS", "Avenir Next Rounded", ui-rounded, sans-serif;
+  --font-read: "Andika", "Century Gothic", Verdana, system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #F4E3D7; }
+body {
+  font-family: var(--font-read); color: var(--ink);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+img { -webkit-user-drag: none; user-select: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible { outline: 5px solid #6C4BC2; outline-offset: 4px; }
+
+/* Blurred copy of the scene fills any space around the stage (upright iPad, very wide screens). */
+#backdrop { position: fixed; inset: -40px; background-size: cover; background-position: center; filter: blur(26px) saturate(1.1) brightness(0.96); transform: translateZ(0); }
+#stage { position: absolute; left: 0; top: 0; width: 1200px; height: 900px; transform-origin: 0 0; overflow: hidden; border-radius: 0; }
+.bg { position: absolute; inset: 0; background-size: cover; background-position: center; transition: opacity 0.4s ease; }
+/* A screen fading out takes no more taps (a quick double tap must not press the same button twice). */
+.screen { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.35s ease, visibility 0s linear 0.35s; }
+.screen.on { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity 0.35s ease, visibility 0s; }
+.safe { position: absolute; left: 50%; top: 0; width: 1200px; height: 900px; margin-left: -600px; }
+.layer { position: absolute; pointer-events: none; }
+.abs { position: absolute; }
+svg { overflow: visible; }
+
+/* ---------- shared buttons ---------- */
+.round {
+  position: absolute; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
+  background: var(--cream); border: 4px solid var(--edge); box-shadow: 0 6px 0 rgba(74, 46, 37, 0.18); z-index: 30;
+}
+.round svg { width: 54%; height: 54%; }
+.round:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(74, 46, 37, 0.18); }
+.corner-l { left: 22px; top: 20px; }
+.corner-r { right: 22px; top: 20px; }
+.go {
+  position: absolute; display: grid; place-items: center; width: 150px; height: 150px; border-radius: 50%;
+  background: var(--pink); border: 6px solid #FFFFFF; box-shadow: 0 8px 0 var(--pink-d), 0 14px 24px rgba(74, 46, 37, 0.25); z-index: 25;
+}
+.go svg { width: 62%; height: 62%; }
+.go:active { transform: translateY(5px); box-shadow: 0 3px 0 var(--pink-d), 0 6px 12px rgba(74, 46, 37, 0.2); }
+.go.mint { background: var(--mint); box-shadow: 0 8px 0 var(--mint-d), 0 14px 24px rgba(74, 46, 37, 0.25); }
+.go.ready { animation: ready 1.6s ease-in-out infinite; }
+@keyframes ready { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.go.ready:active { animation: none; }
+.home-link { text-decoration: none; color: var(--ink); }
+.sure { animation: wiggle 0.5s ease-in-out 2; background: #FFE1E8; border-color: var(--pink); }
+@keyframes wiggle { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+
+/* ---------- title ---------- */
+#s-title .sign {
+  position: absolute; left: 0; right: 0; top: 26px; text-align: center; margin: 0;
+  font: 600 74px/1.02 var(--font-title); color: #FFFFFF; letter-spacing: 0.5px;
+  -webkit-text-stroke: 10px #C24F78; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(120, 40, 70, 0.35);
+}
+#s-title .sign small { display: block; font-size: 46px; -webkit-text-stroke-width: 8px; margin-bottom: 2px; }
+.choices { position: absolute; left: 60px; right: 60px; bottom: 26px; display: flex; justify-content: center; gap: 34px; }
+.choice {
+  position: relative; width: 300px; height: 232px; border-radius: 34px; background: rgba(255, 250, 244, 0.95);
+  border: 5px solid #FFFFFF; box-shadow: 0 9px 0 rgba(74, 46, 37, 0.22), 0 18px 30px rgba(74, 46, 37, 0.18);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 10px 14px; overflow: visible;
+}
+.choice:active { transform: translateY(6px); box-shadow: 0 3px 0 rgba(74, 46, 37, 0.22); }
+.choice img, .choice .pic { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); height: 200px; width: auto; pointer-events: none; }
+.choice span { position: relative; font: 600 36px/1 var(--font-title); color: var(--ink); }
+.choice.shop { border-color: #F7B8CB; }
+.choice.free { border-color: #B6E3CF; }
+.choice.book { border-color: #D7C6F2; }
+#window { position: absolute; display: flex; gap: 8px; justify-content: center; align-items: flex-end; pointer-events: none; }
+#window svg { width: var(--tw, 120px); height: var(--tw, 120px); filter: drop-shadow(0 4px 3px rgba(80, 40, 30, 0.25)); }
+
+/* ---------- counter (customers) ---------- */
+/* game.js sets the customer's box from the art's feet point, so every pose stands in the same place. */
+#cust { position: absolute; left: 365px; top: 305px; width: 470px; height: 470px; transform-origin: 50% 100%; z-index: 2; }
+#cust img { width: 100%; height: 100%; display: block; pointer-events: none; }
+#cust.walk-in { animation: walkIn 1.4s cubic-bezier(.3, .8, .4, 1) both; }
+#cust.walk-out { animation: walkOut 1.2s ease-in both; }
+@keyframes walkIn { 0% { transform: translateX(560px); opacity: 0; } 20% { opacity: 1; } 35% { transform: translateX(400px) translateY(-14px); } 50% { transform: translateX(260px); } 65% { transform: translateX(110px) translateY(-12px); } 100% { transform: translateX(0); } }
+@keyframes walkOut { 0% { transform: translateX(0); } 40% { transform: translateX(120px) translateY(-14px); } 100% { transform: translateX(660px); opacity: 0; } }
+#cust.bob img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bob { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 0.985); } }
+#cust.hop img { animation: hop 0.7s ease-out; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-46px) scale(0.98, 1.03); } 70% { transform: translateY(0) scale(1.04, 0.96); } }
+/* The counter front is cut from the shop picture, so it lines up with the background at any width. */
+#counterFront { background-image: url(assets/shop-counter.webp); z-index: 3; pointer-events: none; }
+#custTap { position: absolute; left: 460px; top: 140px; width: 280px; height: 330px; z-index: 4; border-radius: 40%; }
+#bubble {
+  position: absolute; left: 780px; top: 70px; min-width: 300px; max-width: 400px; padding: 22px 24px; border-radius: 44px; background: #FFFFFF;
+  box-shadow: 0 8px 0 rgba(74, 46, 37, 0.14), 0 16px 30px rgba(74, 46, 37, 0.12); z-index: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+}
+#bubble::before { content: ""; position: absolute; left: -26px; top: 150px; width: 54px; height: 44px; background: #FFFFFF; clip-path: polygon(100% 0, 0 100%, 100% 70%); }
+#bubble .part { width: 112px; height: 112px; border-radius: 26px; background: #FFF6F0; display: grid; place-items: center; position: relative; }
+#bubble .part svg { width: 100px; height: 100px; }
+#bubble .part.pop { animation: partPop 0.5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes partPop { 0% { transform: scale(0.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.part .tick { position: absolute; right: -8px; top: -8px; width: 46px; height: 46px; border-radius: 50%; background: var(--mint); border: 4px solid #FFFFFF; display: grid; place-items: center; animation: partPop 0.45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.part .tick svg { width: 26px; height: 26px; }
+#bakeGo { right: 70px; bottom: 50px; }
+#nextBell { right: 64px; bottom: 44px; width: 170px; height: 170px; }
+#nextBell img { width: 128px; height: auto; }
+#served { position: absolute; left: 600px; top: 470px; width: 300px; height: 300px; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; }
+#served.slide { animation: slideIn 0.8s cubic-bezier(.3, 1.3, .5, 1) both; }
+#served svg, #finishTreat svg { position: relative; }
+#served svg.lying { transform: scaleY(0.58); transform-origin: 50% 85%; }  /* LIE and LIE_Y in game.js */
+#served .lie { position: absolute; inset: 0; transform: scale(0.8); transform-origin: 50% 95%; }  /* the plate rests on the counter, below the face */
+#served .plate, #finishTreat .plate { position: absolute; pointer-events: none; }
+@keyframes slideIn { 0% { transform: translate(-50%, 60%) scale(0.6); opacity: 0; } 100% { transform: translate(-50%, -50%); opacity: 1; } }
+#friends { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 14px; z-index: 8; }
+.friend { width: 128px; height: 150px; border-radius: 30px; background: rgba(255, 250, 244, 0.96); border: 4px solid #FFFFFF; box-shadow: 0 6px 0 rgba(74, 46, 37, 0.18); overflow: hidden; position: relative; }
+.friend img { position: absolute; left: 50%; top: 8px; height: 190px; transform: translateX(-50%); }
+.friend:active { transform: translateY(4px); }
+
+/* ---------- kitchen: pick a treat ---------- */
+#pickRow { position: absolute; left: 70px; right: 70px; top: 220px; display: flex; justify-content: center; gap: 26px; }
+.pickCard {
+  width: 248px; height: 300px; border-radius: 36px; background: rgba(255, 250, 244, 0.95); border: 5px solid #FFFFFF;
+  box-shadow: 0 9px 0 rgba(74, 46, 37, 0.2), 0 16px 26px rgba(74, 46, 37, 0.15); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 6px 16px;
+}
+.pickCard svg { width: 236px; height: 220px; }
+.pickCard span { font: 600 32px/1 var(--font-title); }
+.pickCard:active { transform: translateY(6px); }
+.pickCard.wanted { border-color: #FFD45C; animation: ready 1.6s ease-in-out infinite; box-shadow: 0 9px 0 rgba(74, 46, 37, 0.2), 0 0 0 8px rgba(255, 212, 92, 0.45); }
+#ticket {
+  position: absolute; right: 22px; top: 132px; padding: 12px; border-radius: 30px; background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 0 rgba(74, 46, 37, 0.14); z-index: 28; display: grid; grid-template-columns: 1fr; gap: 6px; justify-items: center;
+}
+#ticket img { width: 86px; height: auto; margin-top: -4px; }
+#ticket .part { width: 78px; height: 78px; border-radius: 18px; background: #FFF6F0; display: grid; place-items: center; position: relative; }
+#ticket .part svg { width: 70px; height: 70px; }
+#ticket .part.ok::after { content: ""; position: absolute; right: -6px; top: -6px; width: 28px; height: 28px; border-radius: 50%; background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat; border: 3px solid #FFFFFF; }
+
+/* ---------- kitchen: mixing ---------- */
+#bowlWrap { position: absolute; left: 600px; top: 560px; width: 470px; height: 340px; transform: translate(-50%, -50%); z-index: 4; }
+#bowlWrap > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#bowlSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#bowlHit { position: absolute; left: 30px; right: 30px; top: 0; bottom: 30px; border-radius: 45%; z-index: 6; touch-action: none; }
+#spoon { position: absolute; width: 120px; left: 0; top: 0; pointer-events: none; z-index: 7; transform-origin: 50% 90%; transition: opacity 0.3s; }
+.shelf { position: absolute; display: flex; gap: 14px; align-items: flex-end; z-index: 5; }
+.ing {
+  position: relative; width: 132px; height: 150px; border-radius: 30px; display: grid; place-items: end center; padding-bottom: 6px;
+  touch-action: none; transition: opacity 0.3s, transform 0.2s;
+}
+.ing::before { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 26px; border-radius: 50%; background: rgba(74, 46, 37, 0.13); }
+.ing img { position: relative; max-width: 120px; max-height: 136px; width: auto; height: auto; pointer-events: none; filter: drop-shadow(0 5px 4px rgba(74, 46, 37, 0.25)); }
+.ing.used { opacity: 0.28; transform: scale(0.86); }
+.ing.glow img { animation: glow 1.5s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 5px 4px rgba(74, 46, 37, 0.25)); } 50% { filter: drop-shadow(0 0 16px #FFE27A) drop-shadow(0 0 6px #FFFFFF); } }
+#basics { left: 40px; top: 300px; flex-direction: column; gap: 4px; }
+#basics .ing { width: 140px; height: 132px; }
+#flavours { right: 30px; top: 210px; display: grid; grid-template-columns: repeat(2, 120px); gap: 10px; }
+#flavours .ing { width: 120px; height: 120px; background: rgba(255, 250, 244, 0.82); border: 4px solid #FFFFFF; }
+#flavours .ing img { max-width: 92px; max-height: 90px; }
+#flavours .ing::before { display: none; }
+#flavours .ing .blob { position: absolute; left: 14px; right: 14px; bottom: 10px; height: 30px; border-radius: 50%; opacity: 0.9; }
+#magicShelf {
+  position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: flex; gap: 6px; padding: 10px 16px 8px; border-radius: 34px;
+  background: rgba(255, 250, 244, 0.9); border: 4px solid #FFFFFF; box-shadow: 0 8px 0 rgba(74, 46, 37, 0.15); z-index: 6;
+}
+#magicShelf .ing { width: 104px; height: 118px; }
+#magicShelf .ing img { max-width: 96px; max-height: 108px; }
+#magicShelf .ing::before { display: none; }
+#magicShelf.closed { opacity: 0.45; }
+#mixNext { right: 50px; bottom: 46px; }
+#skipMagic { left: 50%; top: 250px; transform: translateX(-50%); width: 84px; height: 84px; }
+
+/* ---------- kitchen: shaping ---------- */
+#tinWrap { position: absolute; left: 600px; top: 620px; width: 420px; height: 300px; transform: translate(-50%, -50%); z-index: 4; }
+#tinWrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Same 470 x 340 box shape as the mixing bowl, so the measured opening (GEO.bowl) fits both. */
+#pourBowl { position: absolute; left: 600px; top: 250px; width: 380px; height: 275px; transform: translate(-50%, -50%); transform-origin: 30% 60%; transition: transform 0.6s cubic-bezier(.3, 1.2, .5, 1); z-index: 5; touch-action: none; }
+#pourBowl img, #pourBowl svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+#pourBowl.tip { transform: translate(-50%, -50%) rotate(-38deg) translate(40px, 30px); }
+#stream { position: absolute; left: 0; top: 0; width: 1200px; height: 900px; pointer-events: none; z-index: 5; }
+#doughWrap { position: absolute; left: 600px; top: 580px; width: 520px; height: 360px; transform: translate(-50%, -50%); z-index: 4; touch-action: none; }
+#doughWrap img, #doughWrap svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+#pin { position: absolute; left: 600px; top: 330px; width: 520px; transform: translate(-50%, -50%); z-index: 6; touch-action: none; }
+#pin img { width: 100%; pointer-events: none; display: block; }
+#cutters { position: absolute; left: 50%; top: 100px; transform: translateX(-50%); display: flex; gap: 16px; z-index: 6; }
+.cutter { width: 128px; height: 128px; border-radius: 30px; background: rgba(255, 250, 244, 0.92); border: 4px solid #FFFFFF; box-shadow: 0 6px 0 rgba(74, 46, 37, 0.16); display: grid; place-items: center; }
+.cutter svg { width: 100px; height: 100px; }
+.cutter[aria-pressed="true"] { border-color: #FFD45C; box-shadow: 0 6px 0 rgba(74, 46, 37, 0.16), 0 0 0 6px rgba(255, 212, 92, 0.5); }
+#shapeNext { right: 50px; bottom: 46px; }
+
+/* ---------- kitchen: oven ---------- */
+#ovenWrap { position: absolute; left: 600px; top: 470px; width: 560px; height: 700px; transform: translate(-50%, -50%); z-index: 4; }
+#ovenInside { position: absolute; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #6B3A2A 0%, #3A1F18 70%); overflow: hidden; }
+#ovenInside.hot { background: radial-gradient(circle at 50% 62%, #FFC56E 0%, #E07A3A 45%, #7A3320 90%); transition: background 1.2s; }
+#ovenTreat { position: absolute; left: 50%; bottom: 6%; width: 78%; transform: translateX(-50%); transform-origin: 50% 100%; }
+#ovenTreat svg { width: 100%; height: auto; display: block; }
+#ovenImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#ovenGlass { position: absolute; border-radius: 50%; background: linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.12) 60%, rgba(255, 255, 255, 0) 100%); pointer-events: none; }
+#knob { position: absolute; width: 112px; height: 112px; border-radius: 50%; z-index: 6; touch-action: none; }
+#knob img { width: 100%; height: 100%; display: block; pointer-events: none; transition: transform 0.5s cubic-bezier(.3, 1.4, .5, 1); filter: drop-shadow(0 3px 2px rgba(74, 46, 37, 0.3)); }
+#ovenFx { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
+#bakeTray { position: absolute; left: 600px; top: 690px; width: 300px; transform: translate(-50%, -50%); z-index: 8; transition: transform 0.9s cubic-bezier(.4, 0, .3, 1), opacity 0.5s; }
+#bakeTray svg { width: 100%; height: auto; display: block; position: relative; }
+#bakeTray .plate { position: absolute; pointer-events: none; }
+#bakeNext { right: 50px; bottom: 46px; }
+#ovenWrap.busy { animation: ovenWobble 0.9s ease-in-out infinite; }
+@keyframes ovenWobble { 0%, 100% { transform: translate(-50%, -50%) rotate(0); } 25% { transform: translate(-50%, -50%) rotate(-0.8deg) scale(1.005); } 75% { transform: translate(-50%, -50%) rotate(0.8deg) scale(1.005); } }
+
+/* ---------- kitchen: decorating ---------- */
+/* Narrowest stage (1200 wide): treat 100-660, tray 622-944, tools 954-1050, order ticket 1068-1178.
+   The tray sits next to the treat so drags stay short; with no ticket (free baking) the panel moves right. */
+#decoStage { position: absolute; left: 380px; top: 470px; width: 560px; height: 560px; transform: translate(-50%, -50%); z-index: 4; }
+#decoStand { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
+#decoSvg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#decoSvg .deco { cursor: grab; }
+#tools { position: absolute; right: 150px; top: 140px; display: flex; flex-direction: column; gap: 10px; z-index: 12; }
+#s-deco.free #tools { right: 22px; }
+#s-deco.free #tray { right: 128px; }
+.tool { width: 96px; height: 96px; border-radius: 30px; background: rgba(255, 250, 244, 0.95); border: 4px solid #FFFFFF; box-shadow: 0 5px 0 rgba(74, 46, 37, 0.16); display: grid; place-items: center; }
+.tool svg, .tool img { width: 72px; height: 72px; object-fit: contain; pointer-events: none; }
+.tool[aria-selected="true"] { background: #FFE9F0; border-color: var(--pink); box-shadow: 0 5px 0 var(--pink-d); }
+#tray {
+  position: absolute; right: 256px; top: 140px; width: 322px; max-height: 550px; padding: 12px; border-radius: 36px;
+  background: rgba(255, 250, 244, 0.95); border: 4px solid #FFFFFF; box-shadow: 0 8px 0 rgba(74, 46, 37, 0.14); z-index: 11;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 92px; gap: 10px; align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.tray-item { border-radius: 24px; background: #F7E6DA; display: grid; place-items: center; touch-action: none; position: relative; }
+.tray-item svg, .tray-item img { width: 78px; height: 78px; object-fit: contain; pointer-events: none; }
+.tray-item[aria-pressed="true"] { box-shadow: 0 0 0 5px var(--pink); background: #FFE9F0; }
+.tray-item.swatch svg { width: 84px; height: 84px; }
+.tray-item.none::after { content: ""; position: absolute; width: 60px; height: 6px; border-radius: 3px; background: #C9A99A; transform: rotate(-40deg); }
+#decoUndo { left: 22px; bottom: 26px; }
+#decoClear { left: 132px; bottom: 26px; }
+#decoDone { right: 40px; bottom: 34px; }
+#drag { position: absolute; left: 0; top: 0; width: 120px; height: 120px; pointer-events: none; z-index: 40; transform-origin: 50% 50%; }
+#drag svg, #drag img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 6px rgba(74, 46, 37, 0.3)); }
+#shaker { position: absolute; width: 110px; pointer-events: none; z-index: 40; transform-origin: 50% 20%; }
+#shaker.shake { animation: shake 0.42s ease-in-out; }
+@keyframes shake { 20% { transform: rotate(-24deg) translateY(-8px); } 50% { transform: rotate(18deg) translateY(4px); } 80% { transform: rotate(-12deg); } }
+
+/* ---------- free play finish ---------- */
+#finishWho { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; gap: 12px; z-index: 12; }
+
+/* ---------- book ---------- */
+#bookTabs { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); display: flex; gap: 14px; z-index: 12; }
+.bookTab { width: 104px; height: 96px; border-radius: 28px 28px 22px 22px; background: rgba(255, 250, 244, 0.95); border: 4px solid #FFFFFF; box-shadow: 0 5px 0 rgba(74, 46, 37, 0.16); display: grid; place-items: center; }
+.bookTab svg, .bookTab img { width: 70px; height: 70px; object-fit: contain; pointer-events: none; }
+.bookTab[aria-selected="true"] { background: #FFE9F0; border-color: var(--pink); }
+/* Two cards on each page of the painted book, keeping the middle column (the fold and its ribbon) clear. */
+#pages { position: absolute; left: 120px; right: 120px; top: 150px; bottom: 70px; display: grid; grid-template-columns: 196px 196px 84px 196px 196px; gap: 18px; align-content: center; justify-content: center; z-index: 10; }
+#pages > :nth-child(4n+1) { grid-column: 1; }
+#pages > :nth-child(4n+2) { grid-column: 2; }
+#pages > :nth-child(4n+3) { grid-column: 4; }
+#pages > :nth-child(4n) { grid-column: 5; }
+#pages > .alone { grid-column: 1 / 3; justify-self: center; width: 196px; }
+.page-card { position: relative; border-radius: 28px; background: rgba(255, 255, 255, 0.72); border: 3px solid rgba(255, 255, 255, 0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; min-height: 160px; }
+.page-card svg { width: 150px; height: 150px; }
+.page-card img { height: 150px; width: auto; }
+.page-card .name { font: 600 22px/1.1 var(--font-title); text-align: center; }
+.page-card.locked img { filter: brightness(0) opacity(0.22); }
+.page-card .hints { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.page-card .hints svg { width: 46px; height: 46px; }
+.page-card .stamp { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; }
+#pager { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 20px; z-index: 12; }
+#pager .round { position: static; width: 80px; height: 80px; }
+#bigView { position: absolute; inset: 0; z-index: 50; background: rgba(255, 245, 238, 0.9); display: grid; place-items: center; }
+#bigView svg { width: 620px; height: 620px; }
+
+/* ---------- effects ---------- */
+#fx { position: absolute; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+.p { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+#hand { position: absolute; left: 0; top: 0; width: 120px; height: 140px; pointer-events: none; z-index: 60; opacity: 0; }
+#hand svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(74, 46, 37, 0.35)); }
+#flash { position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; z-index: 55; }
+#flash.go { animation: flash 0.6s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 20% { opacity: 0.8; } 100% { opacity: 0; } }
+.found {
+  position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 12px 26px 12px 14px;
+  border-radius: 999px; background: #FFFFFF; box-shadow: 0 8px 0 rgba(74, 46, 37, 0.16); z-index: 58; font: 600 34px/1 var(--font-title);
+  animation: found 3.4s ease both;
+}
+.found svg { width: 96px; height: 96px; }
+@keyframes found { 0% { transform: translate(-50%, -160px); } 12%, 86% { transform: translate(-50%, 0); } 100% { transform: translate(-50%, -180px); } }
+
+/* magic on treats (these classes are added by bakery.js renderTreat) */
+.magic-cloud { animation: floaty 3.2s ease-in-out infinite; }
+.magic-giggle { animation: giggle 1.4s ease-in-out infinite; transform-origin: 250px 400px; transform-box: view-box; }
+.mglow { animation: pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.spark { animation: twinkle 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.spark.s1 { animation-delay: -0.4s; } .spark.s2 { animation-delay: -0.8s; } .spark.s3 { animation-delay: -1.2s; } .spark.s4 { animation-delay: -1.6s; } .spark.s5 { animation-delay: -1s; }
+.flame { animation: flicker 0.5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes giggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-2.5deg); } 40% { transform: rotate(2.5deg); } 60% { transform: rotate(-1.5deg); } 80% { transform: rotate(1deg); } }
+@keyframes pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(30deg); } }
+@keyframes flicker { 0% { transform: scale(1, 1) rotate(-2deg); } 100% { transform: scale(0.92, 1.08) rotate(2deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .go.ready, .pickCard.wanted, #cust.bob img, .ing.glow img, .magic-cloud, .magic-giggle, .mglow, .spark, .flame, #ovenWrap.busy { animation: none !important; }
+  #cust.walk-in, #cust.walk-out { animation-duration: 0.01s !important; }
+  .screen, .screen.on { transition-duration: 0.01s; }
+}
+</style>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="stage">
+  <div id="bg" class="bg" aria-hidden="true"></div>
+
+  <!-- Title: the bakery front -->
+  <section id="s-title" class="screen" aria-label="Amelia’s Magical Bakery">
+    <div class="safe">
+      <h1 class="sign"><small>Amelia’s</small>Magical Bakery</h1>
+      <div id="window" aria-hidden="true"></div>
+      <nav class="choices" aria-label="Play">
+        <button id="goShop" class="choice shop" type="button"><img src="assets/cust-bunny-wait.webp" alt=""><span>Customers</span></button>
+        <button id="goFree" class="choice free" type="button"><img src="assets/bowl.webp" alt="" style="height:150px;bottom:74px"><span>Bake</span></button>
+        <button id="goBook" class="choice book" type="button"><img src="assets/book.webp" alt="" style="height:170px;bottom:66px"><span>My book</span></button>
+      </nav>
+    </div>
+    <a id="home" class="round corner-l home-link" href="../index.html" aria-label="All games"></a>
+  </section>
+
+  <!-- Counter: a customer orders with pictures, then eats -->
+  <section id="s-counter" class="screen" aria-label="Shop counter">
+    <div class="safe">
+      <div id="cust" hidden><img id="custImg" alt=""></div>
+    </div>
+    <div id="counterFront" class="bg" aria-hidden="true"></div>
+    <div class="safe">
+      <button id="custTap" type="button" aria-label="Say hello"></button>
+      <div id="bubble" role="img" aria-label="Order" hidden></div>
+      <div id="served" hidden></div>
+      <div id="friends" hidden></div>
+    </div>
+    <button id="bakeGo" class="go ready" type="button" aria-label="Start baking" hidden></button>
+    <button id="nextBell" class="go mint" type="button" aria-label="Next customer" hidden><img src="assets/bell.webp" alt=""></button>
+  </section>
+
+  <!-- Pick a treat -->
+  <section id="s-pick" class="screen" aria-label="Choose what to bake">
+    <div class="safe"><div id="pickRow"></div></div>
+  </section>
+
+  <!-- Mixing -->
+  <section id="s-mix" class="screen" aria-label="Mix the batter">
+    <div class="safe">
+      <div id="magicShelf" aria-label="Magic"></div>
+      <button id="skipMagic" class="round" type="button" aria-label="No magic this time" hidden></button>
+      <div id="basics" class="shelf" aria-label="Ingredients"></div>
+      <div id="flavours" class="shelf" aria-label="Flavours"></div>
+      <div id="bowlWrap">
+        <img src="assets/bowl.webp" alt="">
+        <svg id="bowlSvg" viewBox="0 0 470 340"></svg>
+        <button id="bowlHit" type="button" aria-label="Stir"></button>
+      </div>
+      <img id="spoon" src="assets/spoon.webp" alt="" hidden>
+    </div>
+    <button id="mixNext" class="go" type="button" aria-label="Next" hidden></button>
+  </section>
+
+  <!-- Shaping: pour, or roll and cut -->
+  <section id="s-shape" class="screen" aria-label="Fill the tin">
+    <div class="safe">
+      <svg id="stream" viewBox="0 0 1200 900"></svg>
+      <div id="tinWrap" hidden><svg id="tinSvg" viewBox="0 0 420 300"></svg></div>
+      <button id="pourBowl" type="button" aria-label="Pour" hidden><img src="assets/bowl.webp" alt=""><svg id="pourSvg" viewBox="0 0 470 340"></svg></button>
+      <div id="cutters" hidden></div>
+      <div id="doughWrap" hidden></div>
+      <button id="pin" type="button" aria-label="Roll" hidden><img src="assets/rolling-pin.webp" alt=""></button>
+    </div>
+    <button id="shapeNext" class="go" type="button" aria-label="Next" hidden></button>
+  </section>
+
+  <!-- Baking -->
+  <section id="s-bake" class="screen" aria-label="Bake it">
+    <div class="safe">
+      <div id="ovenWrap">
+        <div id="ovenInside"><div id="ovenTreat"></div></div>
+        <img id="ovenImg" src="assets/oven.webp" alt="">
+        <div id="ovenGlass"></div>
+        <button id="knob" type="button" aria-label="Turn on the oven"></button>
+      </div>
+      <div id="bakeTray"></div>
+      <div id="ovenFx"></div>
+    </div>
+    <button id="bakeNext" class="go" type="button" aria-label="Decorate" hidden></button>
+  </section>
+
+  <!-- Decorating -->
+  <section id="s-deco" class="screen" aria-label="Decorate">
+    <div class="safe">
+      <div id="decoStage">
+        <img id="decoStand" alt="">
+        <svg id="decoSvg" viewBox="0 0 500 500" aria-label="Your treat" role="img"></svg>
+      </div>
+    </div>
+    <div id="tools" role="tablist" aria-label="Decorations"></div>
+    <div id="tray" role="tabpanel" aria-label="Decoration tray"></div>
+    <button id="decoUndo" class="round" type="button" aria-label="Undo"></button>
+    <button id="decoClear" class="round" type="button" aria-label="Clear the decorations"></button>
+    <button id="decoDone" class="go mint" type="button" aria-label="Finished"></button>
+  </section>
+
+  <!-- Free baking: who eats it? -->
+  <section id="s-finish" class="screen" aria-label="Who would like it?">
+    <div class="safe">
+      <div id="finishTreat" class="abs" style="left:600px;top:400px;width:520px;height:520px;transform:translate(-50%,-50%)"></div>
+      <div id="finishWho" aria-label="Give it to a friend"></div>
+    </div>
+    <button id="finishAgain" class="go" type="button" aria-label="Bake again"></button>
+  </section>
+
+  <!-- The recipe book -->
+  <section id="s-book" class="screen" aria-label="My recipe book">
+    <div class="safe">
+      <div id="bookTabs" role="tablist" aria-label="Book pages"></div>
+      <div id="pages" role="tabpanel"></div>
+      <div id="pager" hidden><button id="pagePrev" class="round" type="button" aria-label="Previous page"></button><button id="pageNext" class="round" type="button" aria-label="Next page"></button></div>
+    </div>
+    <div id="bigView" hidden></div>
+  </section>
+
+  <button id="back" class="round corner-l" type="button" aria-label="Back" hidden></button>
+  <button id="sound" class="round corner-r" type="button" aria-pressed="true" aria-label="Sound"></button>
+  <div id="ticket" aria-label="The order" hidden></div>
+  <img id="spoonDrag" alt="" hidden>
+  <div id="drag" hidden></div>
+  <img id="shaker" src="assets/shaker.webp" alt="" hidden>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="flash"></div>
+  <div id="hand" aria-hidden="true"></div>
+</div>
+<script src="art.js"></script>
+<script src="bakery.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
