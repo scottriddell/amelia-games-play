@@ -296,32 +296,37 @@
   const CHEEKS = list([['blush', 'Blush'], ['none', 'None'], ['freckles', 'Freckles'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
 
   function eyeOpen(cx, cy, col, kind, skin) {
+    // Under paint, the upper lash is a slim guide line and the brush supplies the separate lashes.
+    const painted = !!PAINT['eyes-' + kind];
     let m = E(cx, cy + 1, 14.5, 17, '#FFFFFF');
     m += E(cx, cy + 3, 12, 15, col, { stroke: shade(col, 0.35), w: 1.6 });
-    m += E(cx, cy + 9, 9, 6, tint(col, 0.5), { op: 0.7 });
+    if (!painted) m += E(cx, cy + 9, 9, 6, tint(col, 0.5), { op: 0.7 });
     m += kind === 'heart' ? F(heart(cx, cy + 4, 6.5), DARK) : E(cx, cy + 3, 6, 8, DARK);
     m += kind === 'star' ? F(sparkle(cx + 4.5, cy - 3, 6.5), '#FFFFFF') : C(cx + 4.5, cy - 3, 4.2, '#FFFFFF');
     m += C(cx - 4.5, cy + 9, 2, '#FFFFFF', { op: 0.9 });
     if (kind === 'sleepy') {
-      m += F(`M${cx - 19} ${cy - 24} L${cx + 19} ${cy - 24} L${cx + 19} ${cy - 1} C${cx + 8} ${cy - 6} ${cx - 8} ${cy - 6} ${cx - 19} ${cy - 1} Z`, skin);
-      m += L(`M${cx + 16} ${cy - 1} C${cx + 8} ${cy - 7} ${cx - 8} ${cy - 7} ${cx - 17} ${cy}`, DARK, 4);
-      m += L(`M${cx - 16} ${cy} L${cx - 21} ${cy - 4}`, DARK, 3);
+      m += F(`M${cx - 17} ${cy - 1} C${cx - 17} ${cy - 23} ${cx + 17} ${cy - 23} ${cx + 17} ${cy - 1} C${cx + 8} ${cy - 6} ${cx - 8} ${cy - 6} ${cx - 17} ${cy - 1} Z`, skin);
+      m += L(`M${cx + 16} ${cy - 1} C${cx + 8} ${cy - 7} ${cx - 8} ${cy - 7} ${cx - 17} ${cy}`, DARK, painted ? 2.8 : 4);
+      if (!painted) m += L(`M${cx - 16} ${cy} L${cx - 21} ${cy - 4}`, DARK, 3);
     } else {
-      m += L(`M${cx + 15} ${cy - 6} C${cx + 9} ${cy - 18} ${cx - 9} ${cy - 19} ${cx - 16} ${cy - 8}`, DARK, 4.2);
-      m += L(`M${cx - 15} ${cy - 8} L${cx - 21} ${cy - 13}`, DARK, 3);
+      m += L(`M${cx + 15} ${cy - 6} C${cx + 9} ${cy - 18} ${cx - 9} ${cy - 19} ${cx - 16} ${cy - 8}`, DARK, painted ? 2.8 : 4.2);
+      if (!painted) m += L(`M${cx - 15} ${cy - 8} L${cx - 21} ${cy - 13}`, DARK, 3);
     }
-    m += L(`M${cx - 11} ${cy + 18} Q${cx} ${cy + 21} ${cx + 9} ${cy + 18}`, shade(col, 0.3), 1.5, 0.35);
+    if (!painted) m += L(`M${cx - 11} ${cy + 18} Q${cx} ${cy + 21} ${cx + 9} ${cy + 18}`, shade(col, 0.3), 1.5, 0.35);
     return m;
   }
   function eyeShut(cx, cy) {
-    return L(`M${cx - 14} ${cy + 4} C${cx - 7} ${cy - 9} ${cx + 7} ${cy - 9} ${cx + 14} ${cy + 4}`, DARK, 4.2) +
+    return L(`M${cx - 14} ${cy + 4} C${cx - 7} ${cy - 9} ${cx + 7} ${cy - 9} ${cx + 14} ${cy + 4}`, DARK, PAINT['eyes-happy'] ? 3.2 : 4.2) +
       L(`M${cx - 13} ${cy + 2} L${cx - 19} ${cy - 2}`, DARK, 3);
   }
   function eyes(ctx) {
     const kind = ctx.s.eyes, col = byId(EYE_COLORS, ctx.s.eyeColor).c;
-    if (kind === 'happy') return both(eyeShut(170, 170));
-    if (kind === 'wink') return eyeOpen(170, 168, col, 'sparkle', ctx.skin) + `<g transform="${MIRROR}">${eyeShut(170, 170)}</g>`;
-    return both(eyeOpen(170, 168, col, kind, ctx.skin));
+    // Each painting is her left-hand eye in the frame; the other one is its mirror image.
+    const open = k => eyeOpen(170, 168, col, k, ctx.skin) + paintLayer('eyes-' + k);
+    const shut = () => eyeShut(170, 170) + paintLayer('eyes-happy');
+    if (kind === 'happy') return both(shut());
+    if (kind === 'wink') return open('sparkle') + `<g transform="${MIRROR}">${shut()}</g>`;
+    return both(open(kind));
   }
   function mouth(ctx) {
     const lip = byId(LIPS, ctx.s.lips).c;
@@ -342,19 +347,21 @@
       default: return L('M189 206 C195 213 205 213 211 206', lipLine, 3);
     }
   }
+  // A soft pink glow on both cheeks. Drawn in doll coordinates so it stays inside the face.
+  function cheekGlow(ctx, flat, strength) {
+    if (!PAINT['body-head']) return both(E(154, 198, 13, 7, '#FF8FAB', { op: flat }));
+    const id = ctx.uid + '-blush';
+    ctx.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="#FF8FAB" stop-opacity="${strength}"/><stop offset="1" stop-color="#FF8FAB" stop-opacity="0"/></radialGradient>`);
+    return E(154, 197, 17, 10, `url(#${id})`) + E(246, 197, 17, 10, `url(#${id})`);
+  }
   function cheeks(ctx) {
     switch (ctx.s.cheeks) {
-      case 'blush': {
-        if (!PAINT['body-head']) return both(E(154, 197, 14, 8, '#FF8FAB', { op: 0.42 }));
-        const id = ctx.uid + '-blush';
-        ctx.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="#FF8FAB" stop-opacity=".58"/><stop offset="1" stop-color="#FF8FAB" stop-opacity="0"/></radialGradient>`);
-        // Draw both cheeks in doll coordinates so print-style shading stays inside the face.
-        return E(154, 197, 17, 10, `url(#${id})`) + E(246, 197, 17, 10, `url(#${id})`);
-      }
-      case 'freckles': return both([[148, 192], [156, 197], [163, 191], [153, 201], [143, 199]].map(([x, y]) => C(x, y, 1.7, shade(ctx.skin, 0.4), { op: 0.75 })).join('')) +
-        both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.2 }));
-      case 'hearts': return both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.25 }) + F(heart(153, 196, 5.5), '#FF6F9F', 0.9));
-      case 'stars': return both(E(154, 198, 13, 7, '#FF8FAB', { op: 0.25 }) + P(star(153, 196, 7, 3, 5), '#FFD45C', { w: 1.2, stroke: '#E0A92E' }));
+      // Painted blush brings its own pink, so only a hint sits beneath it.
+      case 'blush': return PAINT['cheeks-blush'] ? both(E(154, 197, 15, 8.5, '#FF8FAB', { op: 0.16 })) : cheekGlow(ctx, 0.42, 0.58);
+      case 'freckles': return cheekGlow(ctx, 0.2, 0.34) +
+        both([[148, 192], [156, 197], [163, 191], [153, 201], [143, 199]].map(([x, y]) => C(x, y, 1.7, shade(ctx.skin, 0.4), { op: 0.75 })).join(''));
+      case 'hearts': return cheekGlow(ctx, 0.25, 0.42) + both(F(heart(153, 196, 5.5), '#FF6F9F', 0.9));
+      case 'stars': return cheekGlow(ctx, 0.25, 0.42) + both(P(star(153, 196, 7, 3, 5), '#FFD45C', { w: 1.2, stroke: '#E0A92E' }));
       default: return '';
     }
   }
@@ -363,9 +370,17 @@
     return both(P('M131 158 C118 154 112 176 121 187 C125 193 132 191 134 186 Z', sk, { stroke: sl }) + L('M125 168 C121 173 123 180 127 182', sl, 2, 0.7)) +
       P(FACE, sk, { stroke: sl });
   }
-  function face(ctx) {
-    return cheeks(ctx) + both(L('M156 140 C162 134 172 133 182 137', ctx.brow, 3.2)) + eyes(ctx) +
-      L('M197 193 Q200 196 203 193', ctx.skinLine, 2.4) + mouth(ctx);
+  // part: undefined = the whole face; or one piece on its own (the art tools use these as masks).
+  function face(ctx, part) {
+    const s = ctx.s, pieces = {
+      cheeks: () => cheeks(ctx) + paintLayer('cheeks-' + s.cheeks),
+      brows: () => both(PAINT.nose ? F('M154.5 141.5 C160 133.6 172 131.2 182.6 135 C184.6 136 184 139 181.8 138.6 C172 136 163.5 137 155.6 142.2 C154.8 142.6 154.2 142 154.5 141.5 Z', ctx.brow, 0.88)
+        : L('M156 140 C162 134 172 133 182 137', ctx.brow, 3.2)),
+      nose: () => L('M197 193 Q200 196 203 193', ctx.skinLine, PAINT.nose ? 1.8 : 2.4) + paintLayer('nose'),
+      eyes: () => eyes(ctx),
+      mouth: () => mouth(ctx) + paintLayer('mouth-' + s.mouth),
+    };
+    return part ? pieces[part]() : Object.values(pieces).map(draw => draw()).join('');
   }
 
   /* ---------- body ---------- */
@@ -401,16 +416,17 @@
 
   const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper']]);
   function drawTop(ctx, id, k) {
+    const fold = foldLines('top-' + id);
     let m = '';
     if (id === 'tank') {
       m += union([TANK], k.c, { over: k.over });
-      m += L('M186 262 C190 278 210 278 214 262', k.dark, 2, 0.6);
+      m += fold('M186 262 C190 278 210 278 214 262', k.dark, 2, 0.6);
     } else if (id === 'blouse') {
       m += union([TEE].concat(sleeves(0.2, 28, 28)), k.c, { over: k.over });
-      m += union(pair(PUFF), k.c, { over: k.over }) + both(L('M140 296 C146 304 160 308 170 302', k.dark, 2, 0.6));
+      m += union(pair(PUFF), k.c, { over: k.over }) + both(fold('M140 296 C146 304 160 308 170 302', k.dark, 2, 0.6));
       m += both(P('M184 258 C176 268 178 284 196 281 C200 277 200 273 200 271 C193 270 188 266 184 258 Z', '#FFFFFF', { w: 2.4 }));
       m += [298, 326, 354].map(y => C(200, y, 3.2, '#FFFFFF', { stroke: LINE, w: 1.4 })).join('');
-      m += L('M160 406 C170 414 180 406 190 414 C200 406 210 414 220 406 C230 414 236 408 240 406', k.dark, 2, 0.6);
+      m += fold('M160 406 C170 414 180 406 190 414 C200 406 210 414 220 406 C230 414 236 408 240 406', k.dark, 2, 0.6);
     } else if (id === 'hoodie') {
       m += union([TEE, 'M157 402 L243 402 L244 420 C226 426 174 426 156 420 Z'].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
       m += cuffs(k, 0.86, 0.96, 26);
@@ -423,7 +439,7 @@
       m += union([TEE, 'M157 400 L243 400 L244 418 C226 424 174 424 156 418 Z'].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
       m += cuffs(k, 0.86, 0.96, 27);
       m += P('M157 402 C174 408 226 408 243 402 L244 418 C226 424 174 424 156 418 Z', k.dark);
-      for (let x = 166; x <= 234; x += 8) m += L(`M${x} 408 L${x} 420`, shade(k.c, 0.3), 1.4, 0.5);
+      for (let x = 166; x <= 234; x += 8) m += fold(`M${x} 408 L${x} 420`, shade(k.c, 0.3), 1.4, 0.5);
       m += L('M184 260 C190 272 210 272 216 260', k.dark, 6);
       m += P(heart(200, 326, 16), lum(k.c) > 0.8 ? '#F27BA6' : '#FFFFFF', { w: 2.4 });
     } else {
@@ -449,10 +465,11 @@
   const BOTTOMS = list([['skirt', 'Skirt'], ['pleats', 'Pleated'], ['tutu', 'Tutu'], ['shorts', 'Shorts'], ['jeans', 'Trousers'], ['leggings', 'Leggings'],
     ['picnic-skirt', 'Picnic skirt']]);
   function drawBottom(ctx, id, k) {
+    const fold = foldLines('bottom-' + id);
     let m = '';
     if (id === 'pleats') {
       m += cloth('M168 366 L232 366 C236 396 248 440 258 482 L245 488 L232 482 L219 488 L206 482 L193 488 L180 482 L167 488 L154 482 L142 488 C150 440 162 396 168 366 Z', k);
-      for (const [a, b] of [[176, 154], [188, 180], [200, 206], [212, 219], [224, 245]]) m += L(`M${a} 380 L${b} 484`, k.dark, 2, 0.7);
+      for (const [a, b] of [[176, 154], [188, 180], [200, 206], [212, 219], [224, 245]]) m += fold(`M${a} 380 L${b} 484`, k.dark, 2, 0.7);
       m += P(WAIST, k.dark);
     } else if (id === 'tutu') {
       m += cloth(tier(34, 470, 92, 9), { c: k.dark, over: k.over });
@@ -462,10 +479,10 @@
     } else if (id === 'picnic-skirt') {
       m += cloth('M168 366 L232 366 C237 402 252 449 265 476 C232 492 168 492 135 476 C148 449 163 402 168 366 Z', k);
       m += L('M144 467 C171 480 229 480 256 467', k.light, 5) + P(WAIST, k.dark);
-      m += both(L('M171 388 Q181 399 187 389', k.dark, 2.2)) + P(heart(200, 370, 5), k.light, { w: 1.6 });
+      m += both(fold('M171 388 Q181 399 187 389', k.dark, 2.2)) + P(heart(200, 370, 5), k.light, { w: 1.6 });
     } else if (id === 'shorts') {
       m += cloth('M166 366 L234 366 C238 390 242 420 244 452 L205 456 C204 440 202 428 200 420 C198 428 196 440 195 456 L156 452 C158 420 162 390 166 366 Z', k);
-      m += both(L('M158 444 L196 448', k.dark, 2.4, 0.8)) + P(WAIST, k.dark) + L('M200 378 L200 412', k.dark, 2, 0.7);
+      m += both(L('M158 444 L196 448', k.dark, 2.4, 0.8)) + P(WAIST, k.dark) + fold('M200 378 L200 412', k.dark, 2, 0.7);
     } else if (id === 'jeans') {
       m += cloth('M166 366 L234 366 C238 386 241 396 241 410 C242 452 236 496 233 530 C231 570 229 606 229 642 L205 642 C204 606 203 570 202 530 C202 500 201 470 200 446 C199 470 198 500 198 530 C197 570 196 606 195 642 L171 642 C171 606 169 570 167 530 C164 496 158 452 159 410 C159 396 162 386 166 366 Z', k);
       m += P(WAIST, k.dark) + C(200, 370, 3, '#E9BE4C', { stroke: LINE, w: 1.2 }) + L('M200 378 L200 420', k.dark, 2, 0.8);
@@ -475,7 +492,7 @@
       m += P(WAIST, k.dark);
     } else {
       m += cloth('M168 366 L232 366 C238 398 254 448 266 494 C238 506 162 506 134 494 C146 448 162 398 168 366 Z', k);
-      m += L('M186 384 L178 496', k.dark, 2, 0.5) + L('M214 384 L222 496', k.dark, 2, 0.5) + P(WAIST, k.dark);
+      m += fold('M186 384 L178 496', k.dark, 2, 0.5) + fold('M214 384 L222 496', k.dark, 2, 0.5) + P(WAIST, k.dark);
     }
     return m;
   }
@@ -490,35 +507,37 @@
     C(x, y, 4 * s, c, { stroke: LINE, w: 2 });
   const DRESSES = list([['sundress', 'Sundress'], ['party', 'Party dress'], ['princess', 'Princess gown'], ['fairy', 'Fairy dress'], ['skater', 'Skater dress'], ['mermaid', 'Mermaid gown']]);
   function dressSkirt(ctx, id, k) {
+    const fold = foldLines(`dress-${id}-skirt`);
     if (id === 'party') return cloth(tier(34, 486, 100, 10), { c: k.dark, over: k.over }) + cloth(tier(34, 462, 88, 9), k) + cloth(tier(34, 432, 70, 8), { c: k.light, over: k.over }) +
       [[150, 450], [184, 470], [226, 452], [252, 474], [204, 430], [168, 420], [236, 418]].map(([x, y]) => F(sparkle(x, y, 5), '#FFFFFF', 0.9)).join('');
     if (id === 'princess') {
       return cloth('M166 370 L234 370 C252 420 290 520 306 640 C262 664 138 664 94 640 C110 520 148 420 166 370 Z', k) +
         P('M94 640 C120 630 120 664 146 652 C170 670 186 650 200 660 C214 650 230 670 254 652 C280 664 280 630 306 640 C262 664 138 664 94 640 Z', k.light, { w: 2.4 }) +
-        L('M182 392 C170 460 150 560 140 640', k.dark, 2, 0.5) + L('M218 392 C230 460 250 560 260 640', k.dark, 2, 0.5) + L('M200 396 L200 650', k.dark, 2, 0.35);
+        fold('M182 392 C170 460 150 560 140 640', k.dark, 2, 0.5) + fold('M218 392 C230 460 250 560 260 640', k.dark, 2, 0.5) + fold('M200 396 L200 650', k.dark, 2, 0.35);
     }
     if (id === 'fairy') return cloth('M166 370 L234 370 C246 410 262 460 274 512 L254 492 L240 522 L222 496 L200 528 L178 496 L160 522 L146 492 L126 512 C138 460 154 410 166 370 Z', k) +
-      L('M200 384 L200 520', k.dark, 2, 0.5) + L('M186 386 L162 512', k.dark, 2, 0.5) + L('M214 386 L238 512', k.dark, 2, 0.5);
+      fold('M200 384 L200 520', k.dark, 2, 0.5) + fold('M186 386 L162 512', k.dark, 2, 0.5) + fold('M214 386 L238 512', k.dark, 2, 0.5);
     if (id === 'skater') return cloth('M166 370 L234 370 C246 400 266 440 278 472 C244 484 156 484 122 472 C134 440 154 400 166 370 Z', k) +
-      L('M186 384 L168 478', k.dark, 2, 0.5) + L('M214 384 L232 478', k.dark, 2, 0.5) + L('M200 384 L200 482', k.dark, 2, 0.4);
+      fold('M186 384 L168 478', k.dark, 2, 0.5) + fold('M214 384 L232 478', k.dark, 2, 0.5) + fold('M200 384 L200 482', k.dark, 2, 0.4);
     if (id === 'mermaid') {
       let m = cloth('M166 370 L234 370 C242 400 244 430 238 470 C234 500 230 530 230 556 C240 590 266 630 280 652 C250 664 150 664 120 652 C134 630 160 590 170 556 C170 530 166 500 162 470 C156 430 158 400 166 370 Z', k);
       for (let row = 0; row < 5; row++) {
         const y = 400 + row * 30, x0 = 172 + row * 2, x1 = 228 - row * 2;
-        for (let x = x0; x < x1; x += 14) m += L(`M${x} ${y} Q${x + 7} ${y + 9} ${x + 14} ${y}`, k.dark, 1.6, 0.45);
+        for (let x = x0; x < x1; x += 14) m += fold(`M${x} ${y} Q${x + 7} ${y + 9} ${x + 14} ${y}`, k.dark, 1.6, 0.45);
       }
-      return m + L('M180 572 C170 610 150 640 140 650', k.dark, 2, 0.5) + L('M220 572 C230 610 250 640 260 650', k.dark, 2, 0.5) + L('M200 570 L200 656', k.dark, 2, 0.4);
+      return m + fold('M180 572 C170 610 150 640 140 650', k.dark, 2, 0.5) + fold('M220 572 C230 610 250 640 260 650', k.dark, 2, 0.5) + fold('M200 570 L200 656', k.dark, 2, 0.4);
     }
     return cloth('M166 370 L234 370 C244 410 262 470 272 520 C240 532 160 532 128 520 C138 470 156 410 166 370 Z', k) +
-      L('M186 386 L170 522', k.dark, 2, 0.5) + L('M214 386 L230 522', k.dark, 2, 0.5);
+      fold('M186 386 L170 522', k.dark, 2, 0.5) + fold('M214 386 L230 522', k.dark, 2, 0.5);
   }
   function dressTop(ctx, id, k) {
+    const fold = foldLines(`dress-${id}-top`);
     let m = '';
     if (id === 'party' || id === 'mermaid') {
       m += union([BODICE_SWEET], k.c, { over: k.over }) + both(L('M172 286 L180 260', k.dark, 3.5));
     } else if (id === 'princess') {
       m += union([BODICE_SLEEVE].concat(sleeves(0.16, 28, 28)), k.c, { over: k.over });
-      m += union(pair(PUFF), k.light) + both(L('M140 296 C146 304 160 308 170 302', k.dark, 2, 0.6));
+      m += union(pair(PUFF), k.light) + both(fold('M140 296 C146 304 160 308 170 302', k.dark, 2, 0.6));
       m += L('M184 260 C190 274 210 274 216 260', k.dark, 3);
     } else if (id === 'skater') {
       m += union([BODICE_SLEEVE].concat(sleeves(0.95, 30, 24)), k.c, { over: k.over }) + cuffs(k, 0.88, 0.96, 25);
@@ -546,7 +565,7 @@
     if (id === 'boots') return P('M168 566 L196 566 C196 600 196 628 197 648 C199 662 196 671 181 671 C169 671 164 665 165 653 C166 628 168 600 168 566 Z', k.c) +
       P('M165 560 L199 560 L199 578 L165 578 Z', k.light) + L('M166 664 C172 670 190 670 197 664', k.dark, 3);
     if (id === 'wellies') return P('M168 580 L196 580 C196 610 196 630 197 648 C199 662 196 671 181 671 C169 671 164 665 165 653 C166 630 168 610 168 580 Z', k.c) +
-      P('M166 576 L198 576 L198 588 L166 588 Z', k.dark) + L('M174 596 L174 640', '#FFFFFF', 3, 0.55) + E(181, 669, 16, 3.5, k.dark);
+      P('M166 576 L198 576 L198 588 L166 588 Z', k.dark) + foldLines('shoes-wellies')('M174 596 L174 640', '#FFFFFF', 3, 0.55) + E(181, 669, 16, 3.5, k.dark);
     if (id === 'sandals') return E(181, 667, 16, 5, k.dark, { stroke: LINE, w: 2 }) + L('M168 653 L194 653', LINE, 6.5) + L('M168 653 L194 653', k.c, 4) +
       L('M170 661 L192 661', LINE, 6.5) + L('M170 661 L192 661', k.c, 4) + L('M174 642 L189 642', LINE, 5) + L('M174 642 L189 642', k.c, 2.6) + C(181, 653, 3.2, '#FFD45C', { stroke: LINE, w: 1 });
     if (id === 'slippers') return P(ell(181, 658, 19, 13), k.c) +
@@ -962,12 +981,20 @@
     return { stroke: shade(color.c || color.grad[0], 0.42) };
   }
   // Transparent shading sits on the vector colours, including the rainbow
-  // gradients. The silhouette still draws while paint loads or when it is absent.
+  // gradients. The silhouette still draws while paint loads or when it is absent, and a picture
+  // that fails to load removes itself, so the browser's broken-image icon never covers her.
   function paintLayer(name, opacity = 1) {
     const frame = PAINT[name];
     if (!frame) return '';
     const [x, y, width, height] = frame;
-    return `<image href="paint/${name}.png" x="${x}" y="${y}" width="${width}" height="${height}"${opA(r1(opacity))}/>`;
+    return `<image href="paint/${name}.png" x="${x}" y="${y}" width="${width}" height="${height}"${opA(r1(opacity))} onerror="this.remove()"/>`;
+  }
+  // Drawn fold and crease lines, left out when a painting supplies the real ones.
+  const foldLines = name => (PAINT[name] ? () => '' : L);
+  // Clothes and shoes: under paint, the outlines soften towards the fabric's own colour.
+  function garment(name, svg, k) {
+    const paint = paintLayer(name);
+    return paint ? svg.replaceAll(LINE, mix(k.c, LINE, 0.68)) + paint : svg;
   }
   // Draw order, back to front. Each name is one layer that hand-made art can replace later.
   const LAYERS = ['shadow', 'wings', 'backHair', 'legs', 'shoes', 'torso', 'lower', 'forearms', 'upper', 'hands',
@@ -984,15 +1011,17 @@
       wings: () => drawWings(ctx, s.wings, ctx.wing),
       backHair: () => backHair(ctx),
       legs: () => bodySkin(ctx) + paintLayer('body-legs'),
-      shoes: () => both(drawShoe(ctx, s.shoes, ctx.shoe)),
+      shoes: () => both(garment('shoes-' + s.shoes, drawShoe(ctx, s.shoes, ctx.shoe), ctx.shoe)),
       torso: () => torsoSkin(ctx) + paintLayer('body-torso'),
-      lower: () => (dress ? dressSkirt(ctx, s.dress, ctx.dress) : drawBottom(ctx, s.bottom, ctx.bottom)),
+      lower: () => (dress ? garment(`dress-${s.dress}-skirt`, dressSkirt(ctx, s.dress, ctx.dress), ctx.dress)
+        : garment('bottom-' + s.bottom, drawBottom(ctx, s.bottom, ctx.bottom), ctx.bottom)),
       forearms: () => forearms(ctx) + paintLayer('body-forearms'),
-      upper: () => (dress ? dressTop(ctx, s.dress, ctx.dress) : drawTop(ctx, s.top, ctx.top)),
+      upper: () => (dress ? garment(`dress-${s.dress}-top`, dressTop(ctx, s.dress, ctx.dress), ctx.dress)
+        : garment('top-' + s.top, drawTop(ctx, s.top, ctx.top), ctx.top)),
       hands: () => hands(ctx) + paintLayer('body-hands'),
       necklace: () => drawNecklace(ctx, s.necklace, ctx.bling),
       head: () => head(ctx) + paintLayer('body-head'),
-      face: () => face(ctx),
+      face: () => face(ctx, opts && opts.facePart),
       frontHair: () => frontHair(ctx, opts && opts.frontPart),
       earrings: () => drawEarrings(ctx, s.earrings, ctx.bling),
       glasses: () => drawGlasses(ctx, s.glasses, ctx.bling),
