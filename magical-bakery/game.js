@@ -49,7 +49,10 @@
   /* ---------- the stage: 900 tall, 1200-1600 wide, scaled to fit ---------- */
   let W = 1200, scale = 1;
   function fit() {
-    const vw = innerWidth || 1200, vh = innerHeight || 900;
+    // Phones and tablets report the width of the widest thing on the page as innerWidth, and the stage is 1200
+    // before it is scaled. clientWidth is the real screen; the height keeps the same proportion.
+    const vw = document.documentElement.clientWidth || innerWidth || 1200;
+    const vh = innerWidth ? (innerHeight * vw) / innerWidth : 900;
     W = Math.max(1200, Math.min(1600, Math.round(900 * vw / vh)));
     scale = Math.min(vw / W, vh / 900);
     stage.style.width = W + 'px';
