@@ -251,7 +251,8 @@ svg { overflow: visible; }
 .tray-item.none::after { content: ""; position: absolute; width: 60px; height: 6px; border-radius: 3px; background: #C9A99A; transform: rotate(-40deg); }
 #decoUndo { left: 22px; bottom: 26px; }
 #decoClear { left: 132px; bottom: 26px; }
-#decoDone { right: 40px; bottom: 34px; }
+/* Left of the tool buttons and under the tray, so reaching for the crown can't finish the treat by mistake. */
+#decoDone { right: 276px; bottom: 34px; }
 #drag { position: absolute; left: 0; top: 0; width: 120px; height: 120px; pointer-events: none; z-index: 40; transform-origin: 50% 50%; }
 #drag svg, #drag img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 6px rgba(74, 46, 37, 0.3)); }
 #shaker { position: absolute; width: 110px; pointer-events: none; z-index: 40; transform-origin: 50% 20%; }
