@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Christmas">
+<meta name="theme-color" content="#F3E2CC">
+<title>Amelia’s Christmas</title>
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* One 1200 x 900 safe area in the middle of a stage that is 900 tall and 1200-1600 wide, scaled to fit the screen
+   (the same stage as the Bakery). Art-aligned things live in .safe; the round corner buttons hug the stage edges. */
+:root {
+  color-scheme: light;
+  --ink: #4A2E25;
+  --cream: #FFF9F1;
+  --edge: #EBD3C3;
+  --berry: #D4475B;
+  --berry-d: #A12C3E;
+  --pine: #4F9F74;
+  --pine-d: #34744F;
+  --lift: rgba(74, 46, 37, 0.18);
+  --font-title: "Fredoka", "Trebuchet MS", "Avenir Next Rounded", ui-rounded, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #EAD5BD; }
+body {
+  font-family: var(--font-title); color: var(--ink);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+img { -webkit-user-drag: none; user-select: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible { outline: 5px solid #6C4BC2; outline-offset: 4px; }
+svg { overflow: visible; }
+
+/* A blurred copy of the scene fills any space around the stage (upright iPad, very wide screens). */
+#backdrop { position: fixed; inset: -40px; background-size: cover; background-position: center; filter: blur(26px) saturate(1.1) brightness(0.96); transform: translateZ(0); }
+#backdrop.dark { filter: blur(26px) saturate(0.8) brightness(0.5); }
+#stage { position: absolute; left: 0; top: 0; width: 1200px; height: 900px; transform-origin: 0 0; overflow: hidden; }
+#bg { position: absolute; inset: 0; background-size: cover; background-position: center; transform-origin: 50% 100%; }
+/* On nearly square screens the rooms are squeezed a little, so the fireplace and window still show. */
+#bg.room { background-size: max(100%, 1410px) 100%; }
+/* Night time for the tree lights: the painting darkens, with a warm glow round the tree and the fire. */
+#dim { position: absolute; inset: 0; mix-blend-mode: multiply; background: radial-gradient(circle at 4% 62%, #FFD9A0 0, rgba(255, 217, 160, 0) 20%), radial-gradient(circle at 34% 46%, #FFE9BE 0, #C9B4B4 24%, #7D78AE 58%, #6A67A2 100%); opacity: 0; transition: opacity 0.7s ease; }
+#dim.on { opacity: 1; }
+/* A screen fading out takes no more taps (a quick double tap must not press the same button twice). */
+.screen { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.35s ease, visibility 0s linear 0.35s; }
+.screen.on { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity 0.35s ease, visibility 0s; }
+.safe { position: absolute; left: 50%; top: 0; width: 1200px; height: 900px; margin-left: -600px; }
+
+/* ---------- shared buttons ---------- */
+.round {
+  position: absolute; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; color: var(--ink);
+  background: var(--cream); border: 4px solid var(--edge); box-shadow: 0 6px 0 var(--lift); z-index: 30;
+}
+.round svg { width: 54%; height: 54%; }
+.round:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--lift); }
+.round:disabled { opacity: 0.45; }
+.corner-l { left: 22px; top: 20px; }
+.corner-r { right: 22px; top: 20px; }
+.go {
+  position: absolute; right: 40px; bottom: 34px; display: grid; place-items: center; width: 150px; height: 150px; border-radius: 50%;
+  background: var(--pine); border: 6px solid #FFFFFF; box-shadow: 0 8px 0 var(--pine-d), 0 14px 24px rgba(74, 46, 37, 0.25); z-index: 25;
+}
+.go svg { width: 62%; height: 62%; }
+.go:active { transform: translateY(5px); box-shadow: 0 3px 0 var(--pine-d), 0 6px 12px rgba(74, 46, 37, 0.2); }
+.ready { animation: ready 1.6s ease-in-out infinite; }
+.ready:active { animation: none; }
+@keyframes ready { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.sure { animation: wiggle 0.5s ease-in-out 2; background: #FFE1E4; border-color: var(--berry); }
+@keyframes wiggle { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+
+/* ---------- the living room ---------- */
+.sign {
+  position: absolute; right: 38px; top: 128px; margin: 0; font: 600 66px/1.05 var(--font-title); white-space: nowrap; color: #FFFFFF;
+  -webkit-text-stroke: 10px #B03347; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(110, 24, 40, 0.35); pointer-events: none; z-index: 4;
+}
+/* The same place and size as on the decorating screen, so the tree never jumps. */
+#homeTree { position: absolute; left: 60px; top: 36px; width: 640px; height: 832px; z-index: 1; }
+#homeTree svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+#homeGifts { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+#homeGifts svg { position: absolute; }
+.choices { position: absolute; right: 38px; top: 222px; display: flex; flex-direction: column; gap: 22px; z-index: 3; }
+.choice {
+  position: relative; width: 300px; height: 196px; border-radius: 34px; background: rgba(255, 250, 244, 0.96);
+  border: 5px solid #FFFFFF; box-shadow: 0 9px 0 rgba(74, 46, 37, 0.22), 0 18px 30px rgba(74, 46, 37, 0.18);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 10px 12px;
+}
+.choice:active { transform: translateY(6px); box-shadow: 0 3px 0 rgba(74, 46, 37, 0.22); }
+.choice .pic { position: absolute; left: 0; right: 0; bottom: 56px; height: 132px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
+.choice .pic img, .choice .pic svg { height: 100%; width: auto; max-width: 100%; object-fit: contain; }
+.choice span { font: 600 36px/1 var(--font-title); }
+
+/* ---------- decorating the tree, and wrapping: a panel of things to pick on the right ---------- */
+#treeSvg { position: absolute; left: 60px; top: 36px; width: 640px; height: 832px; touch-action: none; z-index: 4; }
+#treeSvg .hang { cursor: grab; }
+.tools { position: absolute; right: 22px; top: 134px; display: flex; flex-direction: column; gap: 10px; z-index: 12; }
+.tool { width: 96px; height: 96px; border-radius: 30px; background: rgba(255, 250, 244, 0.96); border: 4px solid #FFFFFF; box-shadow: 0 5px 0 rgba(74, 46, 37, 0.16); display: grid; place-items: center; }
+.tool svg, .tool img { width: 72px; height: 72px; object-fit: contain; pointer-events: none; }
+.tool[aria-selected="true"] { background: #FFE6E9; border-color: var(--berry); box-shadow: 0 5px 0 var(--berry-d); }
+.tray {
+  position: absolute; right: 128px; top: 134px; width: 322px; padding: 12px; border-radius: 36px; background: rgba(255, 250, 244, 0.96);
+  border: 4px solid #FFFFFF; box-shadow: 0 8px 0 rgba(74, 46, 37, 0.14); z-index: 11;
+  display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); grid-auto-rows: var(--rows, 92px); gap: 8px; align-content: start;
+}
+.pickme { border-radius: 24px; background: #F7E6DA; touch-action: none; position: relative; min-width: 0; }
+.pickme svg, .pickme img { position: absolute; left: 4px; top: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; pointer-events: none; }
+.pickme[aria-pressed="true"] { box-shadow: 0 0 0 5px var(--berry); background: #FFE6E9; }
+.pickme:active { transform: scale(0.95); }
+#treeUndo { left: 22px; bottom: 26px; }
+#treeClear { left: 132px; bottom: 26px; }
+
+/* ---------- who is this present for? ---------- */
+#whoGrid { position: absolute; left: 90px; right: 90px; top: 128px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.who { position: relative; height: 350px; border-radius: 40px; background: rgba(255, 250, 244, 0.95); border: 5px solid #FFFFFF; box-shadow: 0 9px 0 rgba(74, 46, 37, 0.2), 0 16px 26px rgba(74, 46, 37, 0.15); }
+.who .crop { position: absolute; inset: 0; overflow: hidden; border-radius: 34px; }
+.who .crop img { position: absolute; top: 18px; height: 520px; }
+.who .has { position: absolute; right: 6px; bottom: 4px; width: 120px; height: 136px; }
+.who:active { transform: translateY(6px); }
+
+/* ---------- choosing a toy ---------- */
+#letter { position: absolute; left: 44px; top: 140px; width: 256px; height: 336px; padding: 14px; border: 11px solid transparent; border-radius: 14px; transform: rotate(-3deg);
+  background: linear-gradient(#FFFDF6, #FFFDF6) padding-box, repeating-linear-gradient(135deg, #D4475B 0 16px, #FFF6EA 16px 28px, #4F9F74 28px 44px, #FFF6EA 44px 56px) border-box; box-shadow: 0 10px 22px rgba(74, 46, 37, 0.22); z-index: 5; }
+#letter svg { width: 100%; height: 100%; display: block; }
+.shelf { position: absolute; left: 326px; width: 850px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 12px 16px; z-index: 4; }
+.shelf::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 20px; border-radius: 8px; background: #C8925F; box-shadow: inset 0 5px 0 #DEAE7E, 0 7px 10px rgba(74, 46, 37, 0.22); }
+#shelfA { top: 112px; }
+#shelfB { top: 306px; }
+.toy { position: relative; height: 162px; display: grid; place-items: end center; touch-action: none; z-index: 1; }
+.toy img { max-width: 146px; max-height: 156px; width: auto; height: auto; pointer-events: none; filter: drop-shadow(0 4px 3px rgba(74, 46, 37, 0.22)); }
+.toy:active img { transform: scale(0.96); }
+.toy.wished img { animation: glow 1.5s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 4px 3px rgba(74, 46, 37, 0.22)); } 50% { filter: drop-shadow(0 0 16px #FFDB6B) drop-shadow(0 0 6px #FFFFFF); } }
+#openBox { position: absolute; left: 430px; top: 374px; width: 340px; height: 385px; pointer-events: none; z-index: 6; }
+#openBox > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+#openBox .in { inset: auto; object-fit: contain; }
+
+/* ---------- wrapping ---------- */
+#wrapBox { position: absolute; left: 120px; top: 132px; width: 560px; height: 635px; z-index: 4; touch-action: none; }
+#wrapBox svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+
+/* ---------- the sleigh ---------- */
+.team { position: absolute; pointer-events: none; }
+.team .in, .team img { position: absolute; }
+.team .cargo { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.team .cargo svg { position: absolute; }
+.team .deer { animation: gallop 1.5s ease-in-out infinite; }
+.team .deer.b { animation-delay: -0.6s; }
+@keyframes gallop { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-12px) rotate(2deg); } }
+.team.fly { animation: sail 3.6s ease-in-out infinite; }
+@keyframes sail { 0%, 100% { transform: translateY(0) rotate(-0.8deg); } 50% { transform: translateY(16px) rotate(0.8deg); } }
+.parcel { position: absolute; touch-action: none; z-index: 6; }
+.parcel svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.parcel:active { transform: scale(0.96); }
+#street { position: absolute; left: 0; top: 0; width: 1200px; height: 900px; z-index: 3; will-change: transform; }
+.house { position: absolute; }
+.house > img { width: 100%; display: block; pointer-events: none; }
+.house .plate { position: absolute; right: -78px; width: 120px; height: 190px; bottom: -8px; pointer-events: none; }
+#snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 8; }
+#snow i { position: absolute; top: -20px; border-radius: 50%; background: #FFFFFF; animation: fall linear infinite; }
+@keyframes fall { from { transform: translate(0, 0); } to { transform: translate(-90px, 960px); } }
+
+/* ---------- Christmas morning ---------- */
+.pal { position: absolute; transform-origin: 50% 100%; }
+.pal img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.pal.bob img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bob { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 0.985); } }
+.pal.hop img { animation: hop 0.7s ease-out; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-46px) scale(0.98, 1.03); } 70% { transform: translateY(0) scale(1.04, 0.96); } }
+#bigGift { position: absolute; left: 640px; top: 336px; width: 440px; height: 499px; z-index: 5; }
+#bigGift > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#bigGift .in { inset: auto; object-fit: contain; }
+#partyTree { position: absolute; left: 372px; top: 20px; width: 456px; height: 593px; }
+#partyTree svg { width: 100%; height: 100%; }
+.pal .toyAt { position: absolute; bottom: -10px; height: 34%; width: auto; max-width: 62%; object-fit: contain; animation: none !important; }
+
+/* ---------- lights, effects, the helping hand ---------- */
+.tw { animation: twinkle 3.2s ease-in-out infinite; }
+.tw1 { animation-delay: -1.07s; } .tw2 { animation-delay: -2.14s; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+#fx { position: absolute; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+.p { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+#drag { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 40; }
+#drag svg, #drag img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 6px rgba(74, 46, 37, 0.3)); }
+#hand { position: absolute; left: 0; top: 0; width: 120px; height: 140px; pointer-events: none; z-index: 60; opacity: 0; }
+#hand svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(74, 46, 37, 0.35)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ready, .toy.wished img, .tw, .team .deer, .team.fly, .pal.bob img { animation: none !important; }
+  .toy.wished img { filter: drop-shadow(0 0 14px #FFDB6B); }
+  #snow { display: none; }
+  .screen, .screen.on, #dim { transition-duration: 0.01s; }
+}
+</style>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="stage">
+  <div id="bg" aria-hidden="true"></div>
+  <div id="dim" aria-hidden="true"></div>
+
+  <!-- The living room: her tree, her presents, and the three things to do -->
+  <section id="s-home" class="screen" aria-label="Amelia’s Christmas">
+    <div class="safe">
+      <h1 class="sign">Amelia’s Christmas</h1>
+      <button id="homeTree" type="button" aria-label="Decorate the tree"></button>
+      <div id="homeGifts" aria-hidden="true"></div>
+      <nav class="choices" aria-label="Play">
+        <button id="goTree" class="choice" type="button"><div class="pic" id="picTree"></div><span>Tree</span></button>
+        <button id="goGifts" class="choice" type="button"><div class="pic" id="picGift"></div><span>Presents</span></button>
+        <button id="goSleigh" class="choice" type="button"><div class="pic"><img src="assets/sleigh.webp" alt=""></div><span>Sleigh</span></button>
+      </nav>
+    </div>
+    <a id="home" class="round corner-l" href="../index.html" aria-label="All games"></a>
+  </section>
+
+  <!-- Decorating -->
+  <section id="s-tree" class="screen" aria-label="Decorate the tree">
+    <div class="safe"><svg id="treeSvg" viewBox="0 0 600 780" role="img" aria-label="Your Christmas tree"></svg></div>
+    <div id="treeTools" class="tools" role="tablist" aria-label="Decorations"></div>
+    <div id="treeTray" class="tray" role="tabpanel" aria-label="Things to hang"></div>
+    <button id="treeUndo" class="round" type="button" aria-label="Undo"></button>
+    <button id="treeClear" class="round" type="button" aria-label="Take everything off"></button>
+    <button id="treeDone" class="go" type="button" aria-label="Finished"></button>
+  </section>
+
+  <!-- Who is it for? -->
+  <section id="s-who" class="screen" aria-label="Who is this present for?">
+    <div class="safe"><div id="whoGrid"></div></div>
+  </section>
+
+  <!-- Pick a toy (the letter shows what they asked for) -->
+  <section id="s-toy" class="screen" aria-label="Choose a toy">
+    <div class="safe">
+      <div id="letter" role="img"></div>
+      <div id="shelfA" class="shelf"></div>
+      <div id="shelfB" class="shelf"></div>
+      <div id="openBox"></div>
+    </div>
+  </section>
+
+  <!-- Wrap it: box, paper, ribbon -->
+  <section id="s-wrap" class="screen" aria-label="Wrap the present">
+    <div class="safe"><button id="wrapBox" type="button" aria-label="Wrap it"></button></div>
+    <div id="wrapTools" class="tools" role="tablist" aria-label="Wrapping"></div>
+    <div id="wrapTray" class="tray" role="tabpanel" aria-label="Choose one"></div>
+    <button id="wrapDone" class="go ready" type="button" aria-label="Put it under the tree" hidden></button>
+  </section>
+
+  <!-- Load the sleigh -->
+  <section id="s-load" class="screen" aria-label="Load the sleigh">
+    <div class="safe"><div id="loadTeam" class="team"></div><div id="loadGifts"></div></div>
+    <button id="loadGo" class="go ready" type="button" aria-label="Fly" hidden></button>
+  </section>
+
+  <!-- Fly from house to house -->
+  <section id="s-fly" class="screen" aria-label="Deliver the presents">
+    <div class="safe"><div id="street"></div><div id="flyTeam" class="team fly"></div></div>
+  </section>
+
+  <!-- Christmas morning: friends open their presents -->
+  <section id="s-morning" class="screen" aria-label="Christmas morning">
+    <div class="safe"><div id="pal" class="pal"></div><button id="bigGift" type="button" aria-label="Open the present"></button></div>
+    <button id="morningNext" class="go ready" type="button" aria-label="Next" hidden></button>
+  </section>
+
+  <!-- Everyone together -->
+  <section id="s-party" class="screen" aria-label="Merry Christmas">
+    <div class="safe"><div id="partyTree" aria-hidden="true"></div><div id="partyRow"></div></div>
+    <button id="partyDone" class="go" type="button" aria-label="Back to the living room"></button>
+  </section>
+
+  <div id="snow" aria-hidden="true" hidden></div>
+  <button id="back" class="round corner-l" type="button" aria-label="Back" hidden></button>
+  <button id="sound" class="round corner-r" type="button" aria-pressed="true" aria-label="Sound"></button>
+  <div id="drag" hidden></div>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="hand" aria-hidden="true"></div>
+</div>
+<script src="../magical-bakery/art.js"></script>
+<script src="art.js"></script>
+<script src="christmas.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
