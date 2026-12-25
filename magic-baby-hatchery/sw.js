@@ -1,6 +1,6 @@
 // Keeps the game working without internet once it has been opened once.
 // Change the version number whenever you upload new files, so iPads pick up the update.
-const VERSION = 'hatchery-pilot-10';
+const VERSION = 'hatchery-pilot-11';
 const FILES = [
  "./",
  "index.html",

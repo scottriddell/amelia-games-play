@@ -595,6 +595,7 @@
     return m + C(x, y, r * 0.55, '#FFD45C', { stroke: LINE, w: 1.2 });
   }
   function drawHat(ctx, id, k) {
+    if (PAINT['hat-' + id]) return paintLayer('hat-' + id);
     const gold = '#F6C945', goldD = '#D9A42E';
     switch (id) {
       case 'crown':
@@ -665,6 +666,7 @@
   const WINGS = list([['none', 'None'], ['fairy', 'Fairy'], ['butterfly', 'Butterfly'], ['angel', 'Angel']]);
 
   function drawGlasses(ctx, id, k) {
+    if (PAINT['glasses-' + id]) return paintLayer('glasses-' + id);
     const frame = lum(k.c) > 0.85 ? '#C9CED9' : k.c;
     if (id === 'round') return both(P(circ(170, 170, 21), '#FFFFFF', { fo: 0.15, w: 5.5 }) + P(circ(170, 170, 21), 'none', { stroke: frame, w: 3 }) + L('M149 166 L128 160', frame, 3)) +
       L('M191 168 Q200 162 209 168', frame, 3);
@@ -706,6 +708,7 @@
     return both(L('M150 162 L129 157', frame, 3.5) + rims + shine) + L('M192 167 Q200 161 208 167', frame, 3.5);
   }
   function drawNecklace(ctx, id, k) {
+    if (PAINT['necklace-' + id]) return paintLayer('necklace-' + id);
     const pt = t => { const u = 1 - t; return [r1(u * u * 182 + 2 * u * t * 200 + t * t * 218), r1(u * u * 264 + 2 * u * t * 320 + t * t * 264)]; };
     if (id === 'pearls') { let m = ''; for (let i = 0; i <= 10; i++) { const [x, y] = pt(i / 10); m += C(x, y, 3.8, '#FFFDF8', { stroke: '#BBAFC2', w: 1.2 }); } return m; }
     if (id === 'locket') return L('M182 264 Q200 320 218 264', '#E3B23C', 1.8) + P(heart(200, 296, 9), k.c, { w: 2 }) + C(197, 293, 1.8, '#FFFFFF', { op: 0.8 });
@@ -726,6 +729,7 @@
     }
   }
   function drawBracelet(id, k) {
+    if (PAINT['bracelet-' + id]) return paintLayer('bracelet-' + id);
     // The doll's left wrist is on the right of the frame, clear of the bag and wand.
     const bandPath = 'M254 423 Q264 429 274 421';
     switch (id) {
@@ -740,6 +744,7 @@
     }
   }
   function drawEarrings(ctx, id, k) {
+    if (PAINT['earrings-' + id]) return both(paintLayer('earrings-' + id));
     if (id === 'studs') return both(C(124, 186, 4.5, k.c, { stroke: LINE, w: 1.4 }) + C(122.5, 184.5, 1.3, '#FFFFFF'));
     if (id === 'hoops') return both(C(124, 196, 9, 'none', { stroke: '#E3B23C', w: 3 }));
     if (id === 'hearts') return both(L('M124 186 L124 192', '#E3B23C', 1.6) + P(heart(124, 199, 6), k.c, { w: 1.6 }));
@@ -747,6 +752,7 @@
     return '';
   }
   function drawWings(ctx, id, k) {
+    if (PAINT['wings-' + id]) return paintLayer('wings-' + id);
     if (id === 'fairy') return both(P('M196 296 C160 236 92 170 58 196 C28 222 70 292 188 314 Z', k.c, { op: 0.62, w: 2.4 }) +
       P('M190 322 C140 330 84 374 100 416 C116 452 166 400 194 336 Z', k.light, { op: 0.62, w: 2.4 }) +
       L('M190 304 C150 270 110 230 80 210', '#FFFFFF', 2, 0.8) + L('M188 328 C160 360 130 390 112 410', '#FFFFFF', 2, 0.8) +
@@ -764,6 +770,11 @@
   }
   function drawCarry(ctx, id, k) {
     const hand = union([HAND], ctx.skin, { stroke: ctx.skinLine });
+    if (PAINT['carry-' + id]) {
+      return id === 'balloon'
+        ? paintLayer('carry-balloon') + `<g transform="${MIRROR}">${hand}</g>`
+        : paintLayer('carry-' + id) + hand;
+    }
     if (id === 'bag') return L('M116 456 C114 424 148 424 146 456', LINE, 7) + L('M116 456 C114 424 148 424 146 456', k.dark, 4) + hand +
       P('M104 452 L158 452 L162 496 C162 500 159 502 155 502 L107 502 C103 502 100 500 100 496 Z', k.c) +
       P('M104 452 L158 452 L157 472 C141 480 121 480 105 472 Z', k.dark) + C(131, 474, 4, '#F6C945', { stroke: LINE, w: 1.4 });
