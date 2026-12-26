@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pop-Up Book">
+<meta name="theme-color" content="#C98B4B">
+<title>Amelia’s Pop-Up Book</title>
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* The same stage as the Bakery and Christmas: 900 tall and 1200-1600 wide, scaled to fit the screen. The book
+   lies on a painted table in the middle. Its 3D is in scene.js: read the note there before adding opacity, filter
+   or overflow to anything between .cam and .piece. */
+:root {
+  color-scheme: light;
+  --ink: #4A3226;
+  --soft: #7A5D4B;
+  --card: #FFF9EC;
+  --edge: #E3CFAE;
+  --rose: #C2616B;
+  --rose-d: #914450;
+  --leaf: #5E8F62;
+  --leaf-d: #416B46;
+  --lift: rgba(70, 40, 18, 0.24);
+  --font-title: "Fredoka", "Trebuchet MS", "Avenir Next Rounded", ui-rounded, sans-serif;
+  --font-read: "Andika", "Century Gothic", Verdana, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #A9713A; }
+body {
+  font-family: var(--font-title); color: var(--ink);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+img { -webkit-user-drag: none; user-select: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 5px solid #3F5F95; outline-offset: 4px; }
+
+/* The table runs to the edges of the screen; the lamp over it dims for story time. */
+#table { position: fixed; inset: 0; background: #C98B4B url(assets/table.webp) 50% 30% / cover; }
+#lamp { position: fixed; inset: 0; background: radial-gradient(ellipse 78% 74% at 46% 44%, rgba(255, 238, 200, 0.34) 0, rgba(255, 226, 170, 0.1) 46%, rgba(62, 30, 12, 0.42) 100%); pointer-events: none; }
+#dusk { position: fixed; inset: 0; background: radial-gradient(ellipse 66% 66% at 50% 46%, rgba(40, 18, 10, 0) 38%, rgba(36, 16, 14, 0.74) 100%); opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+.reading #dusk { opacity: 1; }
+#stage { position: absolute; left: 0; top: 0; width: 1200px; height: 900px; transform-origin: 0 0; }
+.screen { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.35s ease, visibility 0s linear 0.35s; }
+.screen.on { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity 0.35s ease, visibility 0s; }
+
+/* The book lies under these two screens, so only their buttons take touches. */
+#s-make, #s-make.on, #s-read, #s-read.on { pointer-events: none; }
+#s-make.on > *, #s-read.on > button { pointer-events: auto; }
+
+/* ---------- the book in 3D ---------- */
+#stage { --dy: var(--make, 0px); }
+.reading #stage { --dy: var(--read, 0px); }
+#desk { position: absolute; left: 0; right: 0; top: var(--dy); height: 900px; touch-action: none; }
+#desk.off { visibility: hidden; }
+/* Touches land on #desk, never on the paper: turning a page swaps the paper under her finger, and Safari stops
+   sending a finger's moves once the thing it first touched has gone. */
+.cam { position: absolute; inset: 0; perspective: 2000px; perspective-origin: 50% 6%; pointer-events: none; }
+.cam .book {
+  --tilt: 50deg; --size: 0.86; --drop: 0px; --yaw: 0deg; --pitch: 0deg;
+  position: absolute; left: 50%; top: 8px; width: 1120px; height: 620px; margin-left: -560px;
+  transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform-origin: 50% 100%;
+  transform: translateY(var(--drop)) scale(var(--size)) rotateX(calc(var(--tilt) + var(--pitch))) rotateZ(var(--yaw));
+  transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.reading .cam .book { --tilt: 53deg; --size: 0.95; --drop: 82px; }
+.book.held { transition: none; }
+.half, .leaf, .stand { position: absolute; top: 0; height: 620px; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+.half { width: 560px; }
+.half.l, .half.front { left: 0; }
+.half.r { left: 560px; }
+.stand { left: 0; width: 560px; pointer-events: none; }
+.leaf { left: 560px; width: 560px; transform-origin: 0 50%; }
+.half.rear { left: 0; transform: rotateY(180deg); }
+.half.front .print, .half.rear .print { transform: translateZ(0.3px); }
+.print { position: absolute; inset: 0; overflow: hidden; background: #FBF4E4; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.half.l .print, .half.rear .print { border-radius: 14px 0 0 14px; }
+.half.r .print, .half.front .print { border-radius: 0 14px 14px 0; }
+.print > svg { position: absolute; top: 0; left: 0; display: block; }
+.print > svg.right { left: -560px; }
+/* Paper grain, then the curve of the page down into the stitching. */
+.print::before { content: ""; position: absolute; inset: 0; background: url(assets/paper.webp) 0 0 / 230px; z-index: 1; }
+.print::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+.half.l .print::after, .half.rear .print::after { background: linear-gradient(270deg, rgba(84, 50, 26, 0.36) 0, rgba(84, 50, 26, 0.12) 3.5%, rgba(255, 252, 240, 0.22) 11%, rgba(255, 252, 240, 0) 26%); }
+.half.r .print::after, .half.front .print::after { background: linear-gradient(90deg, rgba(84, 50, 26, 0.36) 0, rgba(84, 50, 26, 0.12) 3.5%, rgba(255, 252, 240, 0.22) 11%, rgba(255, 252, 240, 0) 26%); }
+/* The turning page dims as it leaves the light, and shades the page beneath. */
+.print i { position: absolute; inset: 0; background: #3A2010; opacity: 0; z-index: 3; }
+.leaf .print i { opacity: var(--dusk, 0); }
+.book > .half .print i { opacity: calc(var(--under, 0) * 0.5); }
+.board { position: absolute; inset: -14px -16px -13px; border-radius: 20px; background: var(--cloth, #C98A8E); transform: translateZ(-17px); box-shadow: 0 0 0 3px var(--cloth-d, #9C5F66), 10px -22px 60px 12px rgba(48, 22, 8, 0.55), 0 14px 26px 4px rgba(48, 22, 8, 0.5); }
+/* The thickness of the pages still to come, seen from the front. */
+.edge { position: absolute; top: 620px; width: 556px; height: 16px; transform-origin: 50% 0; transform: rotateX(-90deg); background: repeating-linear-gradient(#FFF8E8 0 2px, #DCC7A2 2px 3px); }
+.edge.l { left: 2px; } .edge.r { left: 562px; }
+.edge.l { height: calc(6px + var(--n, 0) * 0.9px); } .edge.r { height: calc(6px + var(--n, 0) * 0.9px); }
+.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.piece, .shade, .foot { position: absolute; left: 0; top: 0; pointer-events: none; }
+.piece { transform-origin: 50% 100%; }
+.shade { transform-origin: 50% 100%; }
+.shade canvas { width: 100%; height: 100%; display: block; }
+.face { position: absolute; inset: 0; }
+.face > img, .face > canvas { width: 100%; height: 100%; display: block; }
+.face > .strip { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 1120px 100%; }
+.face > .strip.right { background-position: -560px 0; }
+/* The folded paper tab that glues each piece to the page. */
+.foot { height: 15px; border-radius: 0 0 9px 9px; background: linear-gradient(#D9C6A2, #FFF7E4 45%, #F6EAD0); box-shadow: 1px 2px 2px rgba(74, 44, 22, 0.35); }
+.foot.picked { background: linear-gradient(#C2616B, #E58D94); }
+
+/* ---------- shared buttons, cut from the same card ---------- */
+.round {
+  position: absolute; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; color: var(--ink);
+  background: var(--card); border: 3px solid var(--edge); box-shadow: 0 5px 0 #CDB48C, 0 10px 16px var(--lift); z-index: 30;
+}
+.round svg { width: 56%; height: 56%; }
+.round:active { transform: translateY(4px); box-shadow: 0 1px 0 #CDB48C, 0 3px 6px var(--lift); }
+.round:disabled { opacity: 0.42; }
+.corner-l { left: 22px; top: 20px; }
+.corner-r { right: 22px; top: 20px; }
+.go { width: 124px; height: 124px; color: #FFFFFF; background: var(--leaf); border: 5px solid var(--card); box-shadow: 0 6px 0 var(--leaf-d), 0 12px 20px var(--lift); }
+.go:active { box-shadow: 0 2px 0 var(--leaf-d), 0 4px 8px var(--lift); }
+
+/* ---------- the shelf ---------- */
+#s-shelf h1 { position: absolute; left: 0; right: 0; top: 34px; margin: 0; text-align: center; font: 600 68px/1.05 var(--font-title); color: #FFF6E2; text-shadow: 0 3px 0 #7A4519, 0 0 3px #7A4519, 0 2px 22px rgba(70, 32, 8, 0.75); pointer-events: none; }
+.two #s-shelf h1 { top: 150px; }
+.two #books { top: 330px; }
+#books { position: absolute; left: 50%; top: 158px; width: 1090px; margin-left: -545px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 48px; }
+.tome {
+  position: relative; height: 332px; border-radius: 10px 20px 20px 10px; background: var(--cloth); color: var(--ink);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.16), inset 26px 0 0 -4px var(--cloth-d), 5px 6px 0 #FFF3DA, 7px 8px 0 #D8C197, 9px 10px 0 #FFF3DA, 12px 13px 0 var(--cloth-d), 20px 26px 34px rgba(52, 24, 8, 0.5);
+}
+.tome::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: url(assets/paper.webp) 0 0 / 180px; opacity: 0.9; }
+.tome::after { content: ""; position: absolute; inset: 14px 14px 14px 38px; border: 3px solid #F1D594; border-radius: 12px; opacity: 0.85; }
+.tome:active { transform: translateY(5px) rotate(-0.6deg); }
+.tome .pic { position: absolute; left: 44px; right: 20px; top: 24px; height: 204px; display: grid; place-items: end center; }
+.tome .pic > * { max-width: 88%; max-height: 204px; width: auto; height: auto; filter: drop-shadow(4px 6px 4px rgba(50, 24, 12, 0.4)); }
+.tome .plate { position: absolute; left: 56px; right: 32px; bottom: 28px; height: 58px; display: grid; place-items: center; border-radius: 10px; background: var(--card); box-shadow: 0 2px 0 rgba(60, 30, 14, 0.25); font: 600 27px/1.1 var(--font-title); padding: 0 10px; overflow: hidden; white-space: nowrap; z-index: 1; }
+.tome .plate span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tome.new { background: rgba(255, 246, 226, 0.2); border: 5px dashed #FFF1D2; border-radius: 20px; box-shadow: none; display: grid; place-items: center; color: #FFF6E2; }
+.tome.new::before, .tome.new::after { content: none; }
+.tome.new svg { width: 130px; height: 130px; }
+
+/* ---------- making a page ---------- */
+.turner { top: calc(330px + var(--dy)); }
+#prev { left: 22px; } #next { right: 22px; }
+#undo { left: 22px; top: calc(566px + var(--dy)); }
+#read { right: 22px; top: calc(552px + var(--dy)); }
+/* The words sit on a slip of paper under the book. A grown-up taps it to write. */
+#slip {
+  position: absolute; left: 50%; top: calc(610px + var(--dy)); width: 800px; height: 62px; margin-left: -400px; padding: 0 22px 0 66px; text-align: left; border-radius: 8px; z-index: 12;
+  background: var(--card) url(assets/paper.webp) 0 0 / 200px; box-shadow: 0 2px 0 #D8C197, 0 7px 14px var(--lift); font: 400 26px/62px var(--font-read); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#slip svg { position: absolute; left: 18px; top: 13px; width: 36px; height: 36px; color: var(--rose); }
+#slip.empty { color: var(--soft); }
+#knobs { position: absolute; display: flex; gap: 14px; z-index: 34; }
+#knobs .round { position: relative; width: 84px; height: 84px; }
+#knobs .bin { color: var(--rose-d); }
+/* The wooden tray. */
+#tray { position: absolute; left: 0; right: 0; bottom: 0; height: calc(214px + var(--row, 0px)); z-index: 20; }
+#tray::before { content: ""; position: absolute; left: -400px; right: -400px; top: 62px; bottom: -400px; background: #9B5F31; box-shadow: inset 0 7px 0 #C78B53, inset 0 11px 12px rgba(56, 26, 8, 0.4), 0 -8px 20px rgba(52, 24, 8, 0.32); }
+#tabs { position: absolute; left: 40px; right: 40px; top: 0; height: 66px; display: flex; justify-content: center; gap: 10px; }
+.tab { position: relative; width: 150px; height: 66px; border-radius: 22px 22px 0 0; background: #E7CFA4; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5); display: grid; place-items: center; }
+.tab img { height: 54px; width: auto; max-width: 116px; object-fit: contain; pointer-events: none; }
+.tab svg { width: 50px; height: 50px; color: var(--rose); pointer-events: none; }
+.tab[aria-selected="true"] { background: var(--card); height: 74px; }
+#strip { position: absolute; left: 0; right: 0; top: 68px; height: 146px; padding: 10px 26px; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#strip::-webkit-scrollbar { display: none; }
+#strip::before, #strip::after { content: ""; margin: auto; }
+.two #strip { height: 282px; flex-wrap: wrap; justify-content: center; align-content: flex-start; overflow-x: hidden; }
+.two #strip::before, .two #strip::after { content: none; }
+.pick { position: relative; flex: 0 0 auto; width: 132px; height: 124px; border-radius: 20px; background: var(--card); box-shadow: 0 4px 0 #6F4120, inset 0 0 0 2px var(--edge); touch-action: pan-x; overflow: hidden; }
+.pick img { position: absolute; left: 8px; right: 8px; top: 8px; width: 116px; height: 108px; object-fit: contain; pointer-events: none; }
+.pick.place { width: 176px; }
+.pick.place svg { position: absolute; left: 0; top: 40px; width: 176px; height: auto; pointer-events: none; }
+.pick.place img { left: 0; right: 0; top: 14px; width: 176px; height: auto; object-fit: fill; }
+.pick[aria-pressed="true"] { box-shadow: 0 0 0 5px #F3C76B, 0 4px 0 5px #6F4120; }
+.pick:active { transform: translateY(3px); }
+
+/* ---------- drawing ---------- */
+#easel, #sheet { background: rgba(60, 28, 10, 0.5); box-shadow: 0 0 0 900px rgba(60, 28, 10, 0.5); }
+#easel { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; }
+.board2 { position: relative; width: 1010px; height: 800px; border-radius: 26px; background: #B77A45; box-shadow: inset 0 5px 0 #D9A269, 0 24px 50px rgba(40, 16, 4, 0.5); }
+#sheetPaper { position: absolute; left: 168px; top: 60px; width: 680px; height: 680px; border-radius: 6px; background: var(--card) url(assets/paper.webp) 0 0 / 220px; box-shadow: 0 6px 14px rgba(50, 22, 6, 0.4); touch-action: none; cursor: crosshair; }
+#paints { position: absolute; left: 24px; top: 60px; width: 124px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dab { width: 57px; height: 66px; border-radius: 46% 54% 52% 48%; background: var(--c); box-shadow: inset -4px -6px 0 rgba(0, 0, 0, 0.12), inset 4px 5px 0 rgba(255, 255, 255, 0.28); }
+.dab[aria-pressed="true"] { box-shadow: 0 0 0 4px #B77A45, 0 0 0 9px #FFF3D6; }
+.brush { width: 57px; height: 66px; border-radius: 18px; background: #E7CFA4; display: grid; place-items: center; }
+.brush i { border-radius: 50%; background: var(--ink); }
+.brush[aria-pressed="true"] { background: var(--card); box-shadow: 0 0 0 4px #F3C76B; }
+.board2 .round { z-index: 2; }
+#drawUndo { left: 38px; bottom: 60px; }
+#drawClose { right: 34px; top: 60px; }
+#drawDone { right: 18px; bottom: 60px; }
+
+/* ---------- the grown-up's slip ---------- */
+#sheet { position: absolute; inset: 0; z-index: 60; }
+.letter { position: absolute; left: 50%; top: 24px; width: 900px; margin-left: -450px; padding: 30px 38px 28px; border-radius: 14px; background: var(--card) url(assets/paper.webp) 0 0 / 220px; box-shadow: 0 20px 44px rgba(40, 16, 4, 0.5); }
+.letter label { display: block; margin: 0 0 12px; font: 600 27px/1.2 var(--font-title); }
+.letter textarea, .letter input { display: block; width: 100%; margin: 0 0 20px; padding: 12px 18px; border: 3px solid var(--edge); border-radius: 12px; background: #FFFFFF; color: var(--ink); font: 400 30px/1.4 var(--font-read); user-select: text; -webkit-user-select: text; resize: none; }
+.letter textarea { height: 152px; }
+.letter .row { display: flex; gap: 16px; align-items: center; }
+.plain { height: 72px; padding: 0 26px; border-radius: 16px; background: #F0E1C4; font: 600 25px/1 var(--font-title); }
+.plain.sure { background: var(--rose); color: #FFFFFF; }
+/* Up here, because the iPad's keyboard covers the bottom half of the screen. */
+.plain.ok { position: absolute; right: 38px; top: 16px; height: 56px; background: var(--leaf-d); color: #FFFFFF; padding: 0 40px; }
+.plain:active { transform: translateY(3px); }
+
+/* ---------- reading ---------- */
+#words {
+  position: absolute; left: 50%; bottom: calc(100% - 876px - var(--dy)); width: 880px; min-height: 104px; margin-left: -440px; padding: 18px 40px 20px; display: grid; place-items: center; text-align: center; border-radius: 10px;
+  background: var(--card) url(assets/paper.webp) 0 0 / 220px; box-shadow: 0 2px 0 #D8C197, 0 12px 26px rgba(30, 12, 4, 0.5); font: 400 36px/1.38 var(--font-read); text-wrap: balance; white-space: pre-line; overflow-wrap: anywhere; transition: opacity 0.35s ease;
+}
+#words.away { opacity: 0; }
+#words.end { font: 600 58px/1.1 var(--font-title); color: var(--rose-d); }
+#readPrev { left: 26px; top: calc(772px + var(--dy)); } #readNext { right: 26px; top: calc(742px + var(--dy)); }
+
+/* ---------- the helping hand ---------- */
+#hand { position: absolute; left: 0; top: 0; width: 120px; height: 140px; pointer-events: none; z-index: 70; opacity: 0; }
+#hand svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(74, 46, 37, 0.35)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen, .screen.on, #dusk, #words, .cam .book { transition-duration: 0.01s; }
+}
+</style>
+</head>
+<body>
+<div id="table" aria-hidden="true"></div>
+<div id="lamp" aria-hidden="true"></div>
+<div id="dusk" aria-hidden="true"></div>
+<div id="stage">
+  <div id="desk" class="off"></div>
+
+  <!-- Her books, lying on the table -->
+  <section id="s-shelf" class="screen" aria-label="Your books">
+    <h1>Amelia’s Pop-Up Books</h1>
+    <div id="books"></div>
+    <a id="home" class="round corner-l" href="../index.html" aria-label="All games"></a>
+  </section>
+
+  <!-- Making a page -->
+  <section id="s-make" class="screen" aria-label="Make the page">
+    <button id="shelf" class="round corner-l" type="button" aria-label="Back to your books"></button>
+    <button id="prev" class="round turner" type="button" aria-label="Page before"></button>
+    <button id="next" class="round turner" type="button" aria-label="Next page"></button>
+    <button id="undo" class="round" type="button" aria-label="Undo"></button>
+    <button id="read" class="round go" type="button" aria-label="Read the story"></button>
+    <button id="slip" type="button" aria-label="Write the words for this page"></button>
+    <div id="knobs" hidden>
+      <button id="smaller" class="round" type="button" aria-label="Smaller"></button>
+      <button id="bigger" class="round" type="button" aria-label="Bigger"></button>
+      <button id="flip" class="round" type="button" aria-label="Turn round"></button>
+      <button id="bin" class="round bin" type="button" aria-label="Take it out"></button>
+    </div>
+    <div id="tray">
+      <div id="tabs" role="tablist" aria-label="Pictures"></div>
+      <div id="strip" role="tabpanel" aria-label="Choose a picture"></div>
+    </div>
+  </section>
+
+  <!-- Story time -->
+  <section id="s-read" class="screen" aria-label="Story time">
+    <button id="readBack" class="round corner-l" type="button" aria-label="Back to making"></button>
+    <div id="words" aria-live="polite"></div>
+    <button id="readPrev" class="round" type="button" aria-label="Page before"></button>
+    <button id="readNext" class="round go" type="button" aria-label="Next page"></button>
+  </section>
+
+  <button id="sound" class="round corner-r" type="button" aria-pressed="true" aria-label="Sound"></button>
+
+  <!-- Drawing a picture of her own -->
+  <div id="easel" role="dialog" aria-label="Draw a picture" hidden>
+    <div class="board2">
+      <div id="paints" role="group" aria-label="Colours and brushes"></div>
+      <canvas id="sheetPaper" width="960" height="960" aria-label="Paper to draw on"></canvas>
+      <button id="drawUndo" class="round" type="button" aria-label="Undo"></button>
+      <button id="drawClose" class="round" type="button" aria-label="Put the paper away"></button>
+      <button id="drawDone" class="round go" type="button" aria-label="Cut it out and pop it up"></button>
+    </div>
+  </div>
+
+  <!-- The grown-up's part -->
+  <div id="sheet" role="dialog" aria-label="Words" hidden>
+    <form class="letter" id="letter">
+      <label for="wordsIn">Words for this page</label>
+      <textarea id="wordsIn" maxlength="260" autocomplete="off"></textarea>
+      <label for="titleIn">Name of the book</label>
+      <input id="titleIn" type="text" maxlength="40" autocomplete="off">
+      <div class="row">
+        <button id="dropPage" class="plain" type="button">Remove this page</button>
+        <button id="dropBook" class="plain" type="button">Remove this book</button>
+        <button id="wordsOk" class="plain ok" type="submit">Done</button>
+      </div>
+    </form>
+  </div>
+  <div id="hand" aria-hidden="true"></div>
+</div>
+<script src="art.js"></script>
+<script src="book.js"></script>
+<script src="sound.js"></script>
+<script src="scene.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
