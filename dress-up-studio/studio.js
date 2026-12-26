@@ -89,7 +89,11 @@
     { id: 'dresses', icon: art('70 248 260 420', ['lower', 'upper'], { outfit: 'dress', dress: 'princess', dressColor: 'sky' }), label: 'Dresses', kinds: [
       { shelf: [tiles('dress')], dock: [swatches('dressColor', 'Colour'), patterns('dressPattern', 'dressColor', 'Pattern')] }] },
     { id: 'shoes', icon: art('156 588 88 84', ['shoes'], { shoes: 'wellies', shoeColor: 'yellow' }), label: 'Shoes', kinds: [{ shelf: [tiles('shoes')], dock: [swatches('shoeColor', 'Colour')] }] },
-    { id: 'hats', icon: art('138 2 124 92', ['hat'], { hat: 'crown', hatColor: 'red' }), label: 'Hats', kinds: [{ shelf: [tiles('hat')], dock: [swatches('hatColor', 'Colour')] }] },
+    { id: 'hats', icon: art('138 2 124 92', ['hat'], { hat: 'crown', hatColor: 'red' }), label: 'Hats', kinds: [
+      { label: 'Tiaras', pic: art('116 2 168 128', ['hat'], { hat: 'ice-tiara', hatColor: 'sky' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.tiaras })], dock: [swatches('hatColor', 'Colour')] },
+      { label: 'Bands', pic: art('108 26 184 116', ['hat'], { hat: 'headband', hatColor: 'pink' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.bands })], dock: [swatches('hatColor', 'Colour')] },
+      { label: 'Ears', pic: art('108 0 184 140', ['hat'], { hat: 'cat', hatColor: 'lilac' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.ears })], dock: [swatches('hatColor', 'Colour')] },
+      { label: 'Hats', pic: art('80 -10 240 140', ['hat'], { hat: 'sunhat', hatColor: 'red' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.hats })], dock: [swatches('hatColor', 'Colour')] }] },
     { id: 'sparkle', icon: art('172 252 56 62', ['necklace'], { necklace: 'gem', bling: 'blue' }), label: 'Sparkle', kinds: [
       { label: 'Necklace', pic: art('172 252 56 48', ['necklace'], { necklace: 'pearls', bling: 'pink' }), shelf: [tiles('necklace')], dock: [swatches('bling', 'Sparkle colour')] },
       { label: 'Bracelet', pic: art('248 410 32 28', ['bracelet'], { bracelet: 'charm', bling: 'red' }), shelf: [tiles('bracelet')], dock: [swatches('bling', 'Sparkle colour')] },
@@ -191,6 +195,7 @@
 
   function buildTiles(sec) {
     const view = sec.view || DU.VIEWS[sec.key];
+    const hide = sec.key === 'shoes' ? ['lower', 'upper'] : [];  // or a long gown would cover every pair
     const items = DU.LISTS[sec.key].filter(item => !sec.ids || sec.ids.includes(item.id));
     const grid = document.createElement('div'); grid.className = 'tiles' + (items.length > 3 && items.length < 9 ? ' few' : '');
     for (const item of items) {
@@ -204,7 +209,7 @@
       const uid = `t-${sec.key}-${item.id}`;
       live.push(() => {
         const preview = DU.apply(look, sec.key, item.id);
-        pic.innerHTML = (sec.key === 'scene' ? DU.renderScene(preview, uid + '-s') : '') + DU.renderDoll(preview, uid);
+        pic.innerHTML = (sec.key === 'scene' ? DU.renderScene(preview, uid + '-s') : '') + DU.renderDoll(preview, uid, { hide });
         b.setAttribute('aria-pressed', String(DU.isWorn(look, sec.key, item.id)));
       });
       grid.append(b);

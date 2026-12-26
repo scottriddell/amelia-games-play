@@ -15,6 +15,7 @@
   const shade = (c, t) => mix(c, '#3A2340', t == null ? 0.22 : t);
   const tint = (c, t) => mix(c, '#FFFFFF', t == null ? 0.45 : t);
   const lum = c => { const [r, g, b] = rgb(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  const deep = skin => lum(skin) < 0.35;  // Espresso and Ebony: dark lines hardly show
   const r1 = n => Math.round(n * 10) / 10;
 
   /* ---------- svg helpers ---------- */
@@ -61,6 +62,16 @@
     return d + ' Z';
   }
   const sparkle = (cx, cy, s) => `M${cx} ${r1(cy - s)} Q${cx} ${cy} ${r1(cx + s)} ${cy} Q${cx} ${cy} ${cx} ${r1(cy + s)} Q${cx} ${cy} ${r1(cx - s)} ${cy} Q${cx} ${cy} ${cx} ${r1(cy - s)} Z`;
+  // A six-armed snowflake, as lines.
+  function flake(cx, cy, s, c, w = 1.8) {
+    let d = '';
+    for (let i = 0; i < 6; i++) {
+      const at = (r, turn) => { const a = (i * 60 + turn - 90) * Math.PI / 180; return `${r1(cx + Math.cos(a) * r)} ${r1(cy + Math.sin(a) * r)}`; };
+      d += `M${cx} ${cy} L${at(s, 0)} M${at(s * 0.86, 24)} L${at(s * 0.52, 0)} L${at(s * 0.86, -24)} `;
+    }
+    return L(d.trim(), c, w);
+  }
+  const ICE = '#DDF2FF', ICE_LINE = '#6E9CC4';
   // Several shapes drawn as one: a shared outline, then the fills, then the pattern.
   function union(ds, fill, o = {}) {
     const line = o.stroke || LINE, w = o.w == null ? 3 : o.w;
@@ -77,9 +88,11 @@
   /* ---------- palettes ---------- */
   const list = rows => rows.map(([id, name, c, extra]) => Object.assign({ id, name, c }, extra || {}));
   const SKINS = list([
-    ['rosy', 'Rosy', '#FFE6DA'], ['peach', 'Peach', '#FBD3B8'], ['honey', 'Honey', '#EFBC93'],
-    ['caramel', 'Caramel', '#D99B6C'], ['tan', 'Tan', '#B97A4E'], ['cocoa', 'Cocoa', '#8E5A3A'],
-    ['espresso', 'Espresso', '#6A402A'], ['fairy', 'Fairy', '#DCD0FF'], ['mermaid', 'Mermaid', '#C9F0E2'],
+    ['porcelain', 'Porcelain', '#FFF0E8'], ['rosy', 'Rosy', '#FFE6DA'], ['peach', 'Peach', '#FBD3B8'], ['honey', 'Honey', '#EFBC93'],
+    ['almond', 'Almond', '#E2AB80'], ['caramel', 'Caramel', '#D99B6C'], ['tan', 'Tan', '#B97A4E'], ['bronze', 'Bronze', '#A4683F'],
+    ['cocoa', 'Cocoa', '#8E5A3A'], ['espresso', 'Espresso', '#6A402A'], ['ebony', 'Ebony', '#51321F'],
+    ['fairy', 'Fairy', '#DCD0FF'], ['mermaid', 'Mermaid', '#C9F0E2'], ['ice', 'Ice', '#D3ECFB'], ['candyfloss', 'Candyfloss', '#FFC6DD'],
+    ['pixie', 'Pixie', '#C4E7A6'], ['sunbeam', 'Sunbeam', '#FCE6A4'], ['moonlight', 'Moonlight', '#AEC1F2'],
   ]);
   const FABRICS = list([
     ['pink', 'Pink', '#F8A9C9'], ['rose', 'Hot pink', '#EC5F9E'], ['red', 'Red', '#E5484D'], ['coral', 'Coral', '#FF8C75'],
@@ -101,10 +114,12 @@
   const EYE_COLORS = list([
     ['brown', 'Brown', '#7A4A2A'], ['hazel', 'Hazel', '#9B7B3B'], ['green', 'Green', '#3E9B6B'], ['blue', 'Blue', '#3B7FD1'],
     ['grey', 'Grey', '#6F8BA4'], ['purple', 'Purple', '#8A5CD1'], ['pink', 'Pink', '#E0679C'], ['gold', 'Gold', '#D9A520'],
+    ['dark', 'Dark brown', '#47302A'], ['teal', 'Teal', '#1F9E98'], ['ice', 'Ice blue', '#86C8EE'], ['violet', 'Violet', '#C08BE8'],
   ]);
   const LIPS = list([
     ['natural', 'Natural', '#E59A9F'], ['pink', 'Pink', '#F27BA6'], ['red', 'Red', '#D9344B'],
     ['coral', 'Coral', '#FF7F66'], ['purple', 'Purple', '#9B59C9'],
+    ['rose', 'Rose', '#C95B78'], ['berry', 'Berry', '#8E2F5C'], ['ice', 'Ice blue', '#8FC6EC'],
   ]);
   const PATTERNS = list([
     ['plain', 'Plain'], ['dots', 'Dots'], ['stripes', 'Stripes'], ['checks', 'Checks'], ['hearts', 'Hearts'], ['stars', 'Stars'],
@@ -293,19 +308,32 @@
   }
 
   /* ---------- face ---------- */
-  const EYES = list([['sparkle', 'Sparkle'], ['star', 'Star'], ['heart', 'Heart'], ['happy', 'Happy'], ['wink', 'Wink'], ['sleepy', 'Sleepy']]);
-  const MOUTHS = list([['smile', 'Smile'], ['grin', 'Big smile'], ['o', 'Ooh'], ['cat', 'Kitty'], ['tongue', 'Cheeky'], ['pout', 'Lipstick']]);
-  const CHEEKS = list([['blush', 'Blush'], ['none', 'None'], ['freckles', 'Freckles'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
+  const EYES = list([['sparkle', 'Sparkle'], ['star', 'Star'], ['heart', 'Heart'], ['happy', 'Happy'], ['wink', 'Wink'], ['sleepy', 'Sleepy'],
+    ['lashes', 'Long lashes'], ['snow', 'Snowflake'], ['flower', 'Flower'], ['galaxy', 'Galaxy'], ['kitty', 'Kitty'], ['wow', 'Wow']]);
+  const MOUTHS = list([['smile', 'Smile'], ['grin', 'Big smile'], ['o', 'Ooh'], ['cat', 'Kitty'], ['tongue', 'Cheeky'], ['pout', 'Lipstick'],
+    ['laugh', 'Laughing'], ['tooth', 'Wobbly tooth'], ['kiss', 'Kiss'], ['smirk', 'Sneaky'], ['bubble', 'Bubblegum'], ['fangs', 'Little fangs']]);
+  const CHEEKS = list([['blush', 'Blush'], ['none', 'None'], ['freckles', 'Freckles'], ['hearts', 'Hearts'], ['stars', 'Stars'],
+    ['snowflakes', 'Snowflakes'], ['flowers', 'Flowers'], ['butterflies', 'Butterflies'], ['rainbows', 'Rainbows'], ['gems', 'Gems'], ['whiskers', 'Whiskers']]);
 
   function eyeOpen(cx, cy, col, kind, skin) {
     // Under paint, the upper lash is a slim guide line and the brush supplies the separate lashes.
     const painted = !!PAINT['eyes-' + kind];
     let m = E(cx, cy + 1, 14.5, 17, '#FFFFFF');
-    m += E(cx, cy + 3, 12, 15, col, { stroke: shade(col, 0.35), w: 1.6 });
-    if (!painted) m += E(cx, cy + 9, 9, 6, tint(col, 0.5), { op: 0.7 });
-    m += kind === 'heart' ? F(heart(cx, cy + 4, 6.5), DARK) : E(cx, cy + 3, 6, 8, DARK);
-    m += kind === 'star' ? F(sparkle(cx + 4.5, cy - 3, 6.5), '#FFFFFF') : C(cx + 4.5, cy - 3, 4.2, '#FFFFFF');
+    if (kind === 'wow') m += E(cx, cy + 2, 9, 11, col, { stroke: shade(col, 0.35), w: 1.6 }) + E(cx, cy + 2, 4.5, 5.5, DARK);
+    else {
+      m += E(cx, cy + 3, 12, 15, col, { stroke: shade(col, 0.35), w: 1.6 });
+      if (!painted) m += E(cx, cy + 9, 9, 6, tint(col, 0.5), { op: 0.7 });
+      m += kind === 'heart' ? F(heart(cx, cy + 4, 6.5), DARK) : kind === 'kitty' ? E(cx, cy + 3, 3.2, 11, DARK)
+        : kind === 'flower' ? [0, 1, 2, 3, 4].map(i => C(r1(cx + Math.sin(i * 1.2566) * 4.4), r1(cy + 4 - Math.cos(i * 1.2566) * 4.4), 3.4, DARK)).join('') + C(cx, cy + 4, 3, DARK)
+        : E(cx, cy + 3, 6, 8, DARK);
+    }
+    if (kind === 'star') m += F(sparkle(cx + 4.5, cy - 3, 6.5), '#FFFFFF');
+    else if (kind === 'snow') m += flake(cx + 3, cy - 1, 7.5, '#FFFFFF', 1.7);
+    else if (kind === 'galaxy') m += F(sparkle(cx + 4.5, cy - 3, 6), '#FFFFFF') + F(sparkle(cx - 5.5, cy + 1, 3.6), '#FFFFFF') + F(sparkle(cx + 4, cy + 11, 3.2), '#FFFFFF') + C(cx - 1, cy - 7, 1.2, '#FFFFFF');
+    else m += kind === 'wow' ? C(cx + 3.5, cy - 2.5, 3, '#FFFFFF') : C(cx + 4.5, cy - 3, kind === 'flower' ? 3.2 : 4.2, '#FFFFFF');
     m += C(cx - 4.5, cy + 9, 2, '#FFFFFF', { op: 0.9 });
+    if (kind === 'lashes') m += L(`M${cx - 15} ${cy - 8} L${cx - 22} ${cy - 13} M${cx - 11.5} ${cy - 12.5} L${cx - 17} ${cy - 20} M${cx - 6} ${cy - 16} L${cx - 8.5} ${cy - 24}`, DARK, 2.6);
+    if (kind === 'kitty') m += L(`M${cx - 15} ${cy - 7} L${cx - 23} ${cy - 13}`, DARK, 3);
     if (kind === 'sleepy') {
       m += F(`M${cx - 17} ${cy - 1} C${cx - 17} ${cy - 23} ${cx + 17} ${cy - 23} ${cx + 17} ${cy - 1} C${cx + 8} ${cy - 6} ${cx - 8} ${cy - 6} ${cx - 17} ${cy - 1} Z`, skin);
       m += L(`M${cx + 16} ${cy - 1} C${cx + 8} ${cy - 7} ${cx - 8} ${cy - 7} ${cx - 17} ${cy}`, DARK, painted ? 2.8 : 4);
@@ -332,7 +360,9 @@
   }
   function mouth(ctx) {
     const lip = byId(LIPS, ctx.s.lips).c;
-    const lipLine = ctx.s.lips === 'natural' ? mix(ctx.skin, '#9C3F57', 0.7) : shade(lip, 0.12);
+    // Natural lips: rosy on light skin, darker on brown skin, and lighter on deep skin, so her smile always shows.
+    const lipLine = ctx.s.lips !== 'natural' ? shade(lip, 0.12) : deep(ctx.skin) ? mix(ctx.skin, '#F0929E', 0.62)
+      : lum(ctx.skin) < 0.7 ? mix(ctx.skin, '#521029', 0.78) : mix(ctx.skin, '#9C3F57', 0.7);
     const inside = '#8E3B55';
     switch (ctx.s.mouth) {
       case 'grin': return P('M187 205 C190 221 210 221 213 205 C204 208 196 208 187 205 Z', inside, { stroke: lipLine, w: 2.6 }) +
@@ -346,6 +376,17 @@
           P('M188 208 C193 217 207 217 212 208 C206 210.5 194 210.5 188 208 Z', fill, { stroke: shade(fill, 0.25), w: 1.6 }) +
           E(204, 212.5, 3, 1.5, '#FFFFFF', { op: 0.6 });
       }
+      case 'kiss': {
+        const fill = ctx.s.lips === 'natural' ? mix(ctx.skin, '#E07A8C', 0.6) : lip;
+        return P(heart(200, 208, 6.6), fill, { stroke: shade(fill, 0.25), w: 1.6 }) + L('M194.5 207 Q200 209.5 205.5 207', shade(fill, 0.3), 1.4) + E(203.5, 205, 1.8, 1, '#FFFFFF', { op: 0.7 });
+      }
+      case 'laugh': return P('M185 203 C187 225 213 225 215 203 C206 206 194 206 185 203 Z', inside, { stroke: lipLine, w: 2.6 }) +
+        F('M188 205 C195 207 205 207 212 205 L211 209.5 C204 211 196 211 189 209.5 Z', '#FFFFFF') + F('M192 216.5 C195 211.5 205 211.5 208 216.5 C204 220.5 196 220.5 192 216.5 Z', '#F48FA8');
+      case 'tooth': return P('M186 204 C189 222 211 222 214 204 C205 207.5 195 207.5 186 204 Z', inside, { stroke: lipLine, w: 2.6 }) +
+        F('M189 206 C192 207 194.5 207.3 197 207.4 L197 212.5 C194.5 212.5 192 212 190.5 211.3 Z M203 207.4 C205.5 207.3 208 207 211 206 L209.5 211.3 C208 212 205.5 212.5 203 212.5 Z', '#FFFFFF');
+      case 'smirk': return L('M189 209 C197 213 207 211.5 212 203', lipLine, 3) + L('M216 199.5 C217.6 201.5 217.6 204 216.6 206', lipLine, 1.8);
+      case 'bubble': return L('M192 204 C196 201.5 204 201.5 208 204', lipLine, 3) + C(200, 214, 11.5, '#FF9CC8', { stroke: '#D9628F', w: 1.8 }) + E(196, 209.5, 3.4, 2.4, '#FFFFFF', { op: 0.85 });
+      case 'fangs': return P('M191.5 208.5 L194 214.5 L197 210.5 Z M208.5 208.5 L206 214.5 L203 210.5 Z', '#FFFFFF', { stroke: lipLine, w: 1.2 }) + L('M188 205.5 C194 212.5 206 212.5 212 205.5', lipLine, 3);
       default: return L('M189 206 C195 213 205 213 211 206', lipLine, 3);
     }
   }
@@ -364,6 +405,12 @@
         both([[148, 192], [156, 197], [163, 191], [153, 201], [143, 199]].map(([x, y]) => C(x, y, 1.7, shade(ctx.skin, 0.4), { op: 0.75 })).join(''));
       case 'hearts': return cheekGlow(ctx, 0.25, 0.42) + both(F(heart(153, 196, 5.5), '#FF6F9F', 0.9));
       case 'stars': return cheekGlow(ctx, 0.25, 0.42) + both(P(star(153, 196, 7, 3, 5), '#FFD45C', { w: 1.2, stroke: '#E0A92E' }));
+      case 'snowflakes': return cheekGlow(ctx, 0.25, 0.42) + both(flake(153, 196, 8, '#4F9FDB', 2) + flake(153, 196, 7.4, '#EAF7FF', 0.9));
+      case 'flowers': return cheekGlow(ctx, 0.25, 0.42) + both([0, 1, 2, 3, 4].map(i => C(r1(153 + Math.sin(i * 1.2566) * 4.2), r1(196 - Math.cos(i * 1.2566) * 4.2), 3.4, '#FF8FBE', { stroke: '#D9628F', w: 0.9 })).join('') + C(153, 196, 2.6, '#FFD45C'));
+      case 'butterflies': return cheekGlow(ctx, 0.2, 0.34) + both(P('M153 197 C150 188 142 187 143 193 C143 197 149 198 153 197 C149 199 146 203 149 205 C152 206 153 201 153 197 C153 201 154 206 157 205 C160 203 157 199 153 197 C157 198 163 197 163 193 C164 187 156 188 153 197 Z', '#B58BF0', { stroke: '#7A53BE', w: 1.2 }) + L('M153 192 L153 203', '#5B3E93', 1.6));
+      case 'rainbows': return cheekGlow(ctx, 0.2, 0.34) + both([[10, '#FF7F8F'], [7.6, '#FFC24D'], [5.2, '#5DC98A'], [2.8, '#5AA9EC']].map(([r, c]) => L(`M${r1(155 - r)} 201 C${r1(155 - r)} ${r1(201 - r * 1.33)} ${r1(155 + r)} ${r1(201 - r * 1.33)} ${r1(155 + r)} 201`, c, 2.4)).join(''));
+      case 'gems': return cheekGlow(ctx, 0.2, 0.34) + both([[147, 190, 4.2, '#7FD3F2'], [156, 195, 5, '#FF9CC8'], [148, 201, 3.6, '#C6A2F5']].map(([x, y, s, c]) => P(`M${x} ${r1(y - s)} L${r1(x + s * 0.8)} ${y} L${x} ${r1(y + s)} L${r1(x - s * 0.8)} ${y} Z`, c, { stroke: shade(c, 0.35), w: 1 }) + C(r1(x - s * 0.2), r1(y - s * 0.3), 1, '#FFFFFF')).join(''));
+      case 'whiskers': return cheekGlow(ctx, 0.3, 0.5) + both(L('M155 193 L137 188 M155 198 L135 198 M155 203 L138 208', deep(ctx.skin) ? tint(ctx.skin, 0.55) : shade(ctx.skin, 0.62), 2));
       default: return '';
     }
   }
@@ -374,11 +421,14 @@
   }
   // part: undefined = the whole face; or one piece on its own (the art tools use these as masks).
   function face(ctx, part) {
+    // Brown brows melt into brown skin, so there they go nearly black. On deep skin her nose catches the light instead of a shadow.
+    const brow = lum(ctx.skin) < 0.5 && Math.abs(lum(ctx.brow) - lum(ctx.skin)) < 0.16 ? mix(ctx.skin, '#1B1014', 0.88) : ctx.brow;
+    const noseLine = deep(ctx.skin) ? tint(ctx.skin, 0.3) : ctx.skinLine;
     const s = ctx.s, pieces = {
       cheeks: () => cheeks(ctx) + paintLayer('cheeks-' + s.cheeks),
-      brows: () => both(PAINT.nose ? F('M154.5 141.5 C160 133.6 172 131.2 182.6 135 C184.6 136 184 139 181.8 138.6 C172 136 163.5 137 155.6 142.2 C154.8 142.6 154.2 142 154.5 141.5 Z', ctx.brow, 0.88)
-        : L('M156 140 C162 134 172 133 182 137', ctx.brow, 3.2)),
-      nose: () => L('M197 193 Q200 196 203 193', ctx.skinLine, PAINT.nose ? 1.8 : 2.4) + paintLayer('nose'),
+      brows: () => both(PAINT.nose ? F('M154.5 141.5 C160 133.6 172 131.2 182.6 135 C184.6 136 184 139 181.8 138.6 C172 136 163.5 137 155.6 142.2 C154.8 142.6 154.2 142 154.5 141.5 Z', brow, 0.88)
+        : L('M156 140 C162 134 172 133 182 137', brow, 3.2)),
+      nose: () => L('M197 193 Q200 196 203 193', noseLine, PAINT.nose ? 1.8 : 2.4) + paintLayer('nose'),
       eyes: () => eyes(ctx),
       mouth: () => mouth(ctx) + paintLayer('mouth-' + s.mouth),
     };
@@ -507,9 +557,19 @@
   const bow = (x, y, c, s = 1) => P(`M${x} ${y} C${x - 14 * s} ${y - 12 * s} ${x - 20 * s} ${y + 2 * s} ${x - 16 * s} ${y + 8 * s} C${x - 12 * s} ${y + 12 * s} ${x - 6 * s} ${y + 6 * s} ${x} ${y} Z`, c, { w: 2 }) +
     P(`M${x} ${y} C${x + 14 * s} ${y - 12 * s} ${x + 20 * s} ${y + 2 * s} ${x + 16 * s} ${y + 8 * s} C${x + 12 * s} ${y + 12 * s} ${x + 6 * s} ${y + 6 * s} ${x} ${y} Z`, c, { w: 2 }) +
     C(x, y, 4 * s, c, { stroke: LINE, w: 2 });
-  const DRESSES = list([['sundress', 'Sundress'], ['party', 'Party dress'], ['princess', 'Princess gown'], ['fairy', 'Fairy dress'], ['skater', 'Skater dress'], ['mermaid', 'Mermaid gown']]);
+  const DRESSES = list([['sundress', 'Sundress'], ['party', 'Party dress'], ['princess', 'Princess gown'], ['fairy', 'Fairy dress'], ['skater', 'Skater dress'], ['mermaid', 'Mermaid gown'], ['ice', 'Ice gown']]);
+  // Ice stays icy blue whatever colour the gown is. Snowflakes turn blue on a very pale gown so they still show.
+  const frost = k => (lum(k.c) > 0.86 ? '#79B4E0' : '#FFFFFF');
   function dressSkirt(ctx, id, k) {
     const fold = foldLines(`dress-${id}-skirt`);
+    if (id === 'ice') {
+      return P('M110 600 L290 600 L304 634 L292 662 L280 638 L266 672 L250 642 L234 676 L217 644 L200 680 L183 644 L166 676 L150 642 L134 672 L120 638 L108 662 L96 634 Z', ICE, { stroke: ICE_LINE, w: 2.4 }) +
+        cloth('M166 370 L234 370 C250 420 284 520 298 622 L286 640 L272 618 L256 646 L238 620 L220 650 L200 622 L180 650 L162 620 L144 646 L128 618 L114 640 L102 622 C116 520 150 420 166 370 Z', k) +
+        fold('M184 420 C174 480 158 560 150 630', k.dark, 2, 0.5) + fold('M216 420 C226 480 242 560 250 630', k.dark, 2, 0.5) +
+        [[150, 520, 10], [200, 500, 12], [246, 530, 10], [174, 572, 11], [226, 588, 12], [132, 584, 9], [268, 590, 9]].map(([x, y, s]) => flake(x, y, s, frost(k), 2)).join('') +
+        P('M166 374 L234 374 L252 418 L240 452 L228 414 L217 474 L208 416 L200 492 L192 416 L183 474 L172 414 L160 452 L148 418 Z', ICE, { stroke: ICE_LINE, w: 2.4 }) +
+        L('M200 384 L200 476 M184 384 L183 456 M216 384 L217 456 M170 386 L161 436 M230 386 L239 436', '#FFFFFF', 2);
+    }
     if (id === 'party') return cloth(tier(34, 486, 100, 10), { c: k.dark, over: k.over }) + cloth(tier(34, 462, 88, 9), k) + cloth(tier(34, 432, 70, 8), { c: k.light, over: k.over }) +
       [[150, 450], [184, 470], [226, 452], [252, 474], [204, 430], [168, 420], [236, 418]].map(([x, y]) => F(sparkle(x, y, 5), '#FFFFFF', 0.9)).join('');
     if (id === 'princess') {
@@ -535,6 +595,12 @@
   function dressTop(ctx, id, k) {
     const fold = foldLines(`dress-${id}-top`);
     let m = '';
+    if (id === 'ice') {
+      return union([BODICE_SLEEVE.replace('M184 258 C190 272 210 272 216 258', 'M184 258 C188 284 212 284 216 258')].concat(sleeves(0.12, 28, 28)), k.c, { over: k.over }) +
+        both(P('M136 300 L132 276 L142 286 L144 262 L154 278 L162 256 L168 276 L166 290 C156 288 144 292 136 300 Z', ICE, { stroke: ICE_LINE, w: 2.2 })) +
+        P('M163 352 L172 330 L180 350 L190 322 L200 354 L210 322 L220 350 L228 330 L237 352 L234 378 L166 378 Z', ICE, { stroke: ICE_LINE, w: 2.2 }) +
+        flake(200, 304, 11, frost(k), 2.2) + P(SASH, '#BFE0F7', { stroke: ICE_LINE, w: 2.2 }) + P('M200 364 L209 374 L200 385 L191 374 Z', '#FFFFFF', { stroke: ICE_LINE, w: 2 });
+    }
     if (id === 'party' || id === 'mermaid') {
       m += union([BODICE_SWEET], k.c, { over: k.over }) + both(L('M172 286 L180 260', k.dark, 3.5));
     } else if (id === 'princess') {
@@ -557,7 +623,9 @@
 
   /* ---------- shoes ---------- */
   const SHOES = list([['sneakers', 'Trainers'], ['maryjanes', 'Party shoes'], ['boots', 'Boots'], ['wellies', 'Gumboots'], ['sandals', 'Sandals'], ['slippers', 'Bunny slippers'], ['none', 'Bare feet'],
-    ['daisy-sandals', 'Daisy sandals']]);
+    ['daisy-sandals', 'Daisy sandals'], ['ice-boots', 'Ice boots'], ['ice-skates', 'Ice skates'], ['ballet', 'Ballet shoes'], ['roller-skates', 'Roller skates'],
+    ['cowgirl', 'Cowgirl boots'], ['star-shoes', 'Star trainers']]);
+  const FEET_HIDDEN = new Set(['ice-skates', 'roller-skates', 'ballet']);
   function drawShoe(ctx, id, k) {
     const sole = lum(k.c) > 0.85 ? '#E6DCE8' : '#FFFFFF';
     if (id === 'sneakers') return P('M166 655 C165 644 173 638 181 638 C190 638 197 644 197 655 L197 662 L166 662 Z', k.c) +
@@ -576,14 +644,41 @@
     if (id === 'daisy-sandals') return E(181, 667, 16, 4, k.dark, { stroke: LINE, w: 2 }) +
       L('M174 639 L190 641 M168 655 Q181 643 194 655', LINE, 6) +
       L('M174 639 L190 641 M168 655 Q181 643 194 655', k.c, 3.8) + flower(181, 651, PEARL, 4.4);
+    const ankleBoot = 'M168 604 L195 604 C195 622 195 636 197 646 C199 657 196 663 181 663 C168 663 164 658 165 648 C166 634 168 620 168 604 Z';
+    if (id === 'ice-boots') return P('M168 592 L196 592 C196 612 196 630 197 648 C199 662 196 671 181 671 C169 671 164 665 165 653 C166 630 168 612 168 592 Z', k.c) +
+      P('M165 606 L162 585 L168 594 L171 573 L177 590 L182 565 L187 590 L193 575 L195 594 L199 587 L198 606 C190 611 173 611 165 606 Z', ICE, { stroke: ICE_LINE, w: 2 }) +
+      L('M171.5 584 L173 602 M182 576 L182 604 M192 584 L191 602', '#FFFFFF', 1.8) + flake(181, 630, 9, frost(k), 1.9) +
+      P('M164 662 L168 652 L173 660 L178 648 L184 660 L190 650 L194 660 L198 654 L198 664 C196 670 190 672 181 672 C171 672 165 669 164 662 Z', ICE, { stroke: ICE_LINE, w: 2 });
+    if (id === 'ice-skates') return L('M171 662 L171 669 M190 662 L190 669', '#8E9BB0', 4) + P('M197 668 L166 668 C163 668 162 666 162 664 L160 664 C159 669 162 673 167 673 L197 673 Z', '#DCE6F2', { stroke: '#7F8DA6', w: 1.6 }) +
+      P(ankleBoot, k.c) + P(ell(181.5, 602, 17, 8), '#FFFFFF') + L('M176 616 L188 621 M188 616 L176 621 M176 627 L188 632 M188 627 L176 632', sole === '#FFFFFF' ? '#FFFFFF' : k.dark, 2.2) + flake(181, 648, 6.5, frost(k), 1.6);
+    if (id === 'roller-skates') return P('M164 658 L198 658 L198 664 L164 664 Z', '#DCE6F2', { stroke: '#7F8DA6', w: 1.6 }) + [170, 192].map(x => C(x, 666.5, 5.6, k.light, { stroke: LINE, w: 2.2 }) + C(x, 666.5, 1.8, '#8E9BB0')).join('') +
+      P('M168 604 L195 604 C195 622 195 632 197 642 C199 652 196 659 181 659 C168 659 164 653 165 644 C166 632 168 620 168 604 Z', k.c) + P('M166 600 L197 600 L197 611 L166 611 Z', k.light) + L('M175 614 L191 621 M191 614 L175 621 M175 621 L191 629.5 M191 621 L175 629.5 M175 629.5 L191 637 M191 629.5 L175 637', sole === '#FFFFFF' ? '#FFFFFF' : k.dark, 1.9);
+    if (id === 'ballet') {
+      const ribbon = 'M170 651 L191 631 M192 651 L173 631 M173 631 L191 611 M191 631 L174 611 M173 607 L191 607';
+      return P('M166 660 C166 651 172 648 181 648 C190 648 196 651 196 660 C196 668 190 671 181 671 C172 671 166 668 166 660 Z', k.c) + E(181, 653, 9, 4.2, ctx.skin) +
+        L(ribbon, LINE, 5) + L(ribbon, k.c, 2.8) + P(heart(181, 662, 2.8), k.light, { w: 1.2 }) +
+        P('M182 607 C176 599 170 602 171 608 C172 613 178 611 182 607 C186 599 194 602 193 608 C192 613 186 611 182 607 Z', k.c, { w: 1.8 });
+    }
+    if (id === 'cowgirl') return P('M166 578 C172 580 178 586 182 592 C186 586 192 580 198 578 C197 606 196 630 197 648 C199 662 196 671 181 671 C169 671 164 665 165 653 C166 630 167 606 166 578 Z', k.c) +
+      L('M170 590 C175 593 179 598 182 603 C185 598 189 593 194 590 M172 654 C176 646 187 646 191 654', lum(k.c) > 0.85 ? k.dark : k.light, 2.4) + P(star(182, 621, 9.6, 4.1, 5), '#F6C945', { w: 1.6 }) + L('M166 664 C172 670 190 670 197 664', k.dark, 3);
+    if (id === 'star-shoes') return P('M168 608 L196 608 C195 626 196 642 198 655 L198 662 L165 662 C164 644 168 626 168 608 Z', k.c) + P('M169 659 C171 649 191 649 193 659 L194 662 L168 662 Z', sole, { w: 2 }) +
+      P('M164 660 L199 660 C200 667 194 671 181 671 C168 671 163 667 164 660 Z', sole) + L('M175 617 L189 624.5 M189 617 L175 624.5 M175 624.5 L189 632 M189 624.5 L175 632 M175 640 L189 647 M189 640 L175 647', sole === '#FFFFFF' ? '#FFFFFF' : k.dark, 1.9) + P(star(182, 634, 6.6, 2.9, 5), '#F6C945', { w: 1.3 });
     return '';
   }
 
   /* ---------- hats ---------- */
   const HATS = list([['none', 'None'], ['crown', 'Crown'], ['tiara', 'Tiara'], ['bow', 'Big bow'], ['headband', 'Headband'], ['flowers', 'Flower crown'],
     ['cat', 'Kitty ears'], ['bunny', 'Bunny ears'], ['unicorn', 'Unicorn'], ['sunhat', 'Sun hat'], ['beanie', 'Bobble hat'],
-    ['pearl-band', 'Pearl band'], ['butterfly-band', 'Butterfly band'], ['star-band', 'Star band'], ['ribbon-band', 'Ribbon band']]);
-  const HOOPS = new Set(['headband', 'flowers', 'cat', 'bunny', 'unicorn', 'pearl-band', 'butterfly-band', 'star-band', 'ribbon-band']);
+    ['pearl-band', 'Pearl band'], ['butterfly-band', 'Butterfly band'], ['star-band', 'Star band'], ['ribbon-band', 'Ribbon band'],
+    ['ice-tiara', 'Ice tiara'], ['ice-band', 'Ice band'], ['heart-tiara', 'Heart tiara'], ['star-tiara', 'Moon tiara'], ['flower-tiara', 'Flower tiara'], ['butterfly-tiara', 'Butterfly tiara']]);
+  // How the Hats drawer groups them. Every hat belongs in one group (a test checks).
+  const HAT_GROUPS = {
+    tiaras: ['none', 'crown', 'tiara', 'ice-tiara', 'heart-tiara', 'star-tiara', 'flower-tiara', 'butterfly-tiara'],
+    bands: ['none', 'headband', 'flowers', 'pearl-band', 'butterfly-band', 'star-band', 'ribbon-band', 'ice-band'],
+    ears: ['none', 'cat', 'bunny', 'unicorn'],
+    hats: ['none', 'bow', 'sunhat', 'beanie'],
+  };
+  const HOOPS = new Set(['headband', 'flowers', 'cat', 'bunny', 'unicorn', 'pearl-band', 'butterfly-band', 'star-band', 'ribbon-band', 'ice-band']);
   const band = (d, c) => L(d, LINE, 13) + L(d, c, 8);
   const BAND = 'M130 132 C128 84 162 60 200 60 C238 60 272 84 270 132';
   const PEARL = '#FFF8EF';
@@ -607,7 +702,8 @@
       return tinted('hat-' + id, `url(#${fill})`);
     }
     const gold = '#F6C945', goldD = '#D9A42E';
-    switch (id) {
+    // Without paint.js, the newer tiaras borrow the first one's shape.
+    switch (id.endsWith('-tiara') || id === 'ice-band' ? 'tiara' : id) {
       case 'crown':
         return P('M166 74 L162 34 L183 56 L200 24 L217 56 L238 34 L234 74 Z', gold) + P('M164 62 L236 62 L236 78 L164 78 Z', goldD) +
           C(182, 70, 4.2, k.c, { stroke: LINE, w: 1.4 }) + C(200, 70, 5, k.c, { stroke: LINE, w: 1.4 }) + C(218, 70, 4.2, k.c, { stroke: LINE, w: 1.4 }) +
@@ -1053,7 +1149,13 @@
       shadow: () => E(200, 672, 62, 9, '#2A1B33', { op: 0.13 }),
       wings: () => drawWings(ctx, s.wings, ctx.wing),
       backHair: () => backHair(ctx),
-      legs: () => bodySkin(ctx) + paintLayer('body-legs'),
+      legs: () => {
+        const m = bodySkin(ctx) + paintLayer('body-legs');
+        if (!FEET_HIDDEN.has(s.shoes)) return m;
+        // Skates lift her up on blades or wheels, and ballet shoes are narrower than her bare feet.
+        ctx.defs.push(`<clipPath id="${ctx.uid}-feet"><rect x="0" y="380" width="400" height="268"/></clipPath>`);
+        return `<g clip-path="url(#${ctx.uid}-feet)">${m}</g>`;
+      },
       shoes: () => both(garment('shoes-' + s.shoes, drawShoe(ctx, s.shoes, ctx.shoe), ctx.shoe)),
       torso: () => torsoSkin(ctx) + paintLayer('body-torso'),
       lower: () => (dress ? garment(`dress-${s.dress}-skirt`, dressSkirt(ctx, s.dress, ctx.dress), ctx.dress)
@@ -1098,7 +1200,7 @@
   }
 
   root.DressUp = {
-    LISTS, DEFAULT, VIEWS, LAYERS, MAX_PHOTOS, INVITATIONS,
+    LISTS, DEFAULT, VIEWS, LAYERS, MAX_PHOTOS, INVITATIONS, HAT_GROUPS,
     STORAGE: { look: 'dus-look', photos: 'dus-photos', sound: 'dus-sound' },
     normalise, apply, isWorn, defaultLook, randomLook, normalisePhotos,
     wearPicnicSet: look => normalise({ ...look, ...PICNIC_SET, outfit: 'separates' }),
