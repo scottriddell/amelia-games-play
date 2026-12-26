@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-15';
+const VERSION = 'amelias-hub-16';
 const FILES = [
   './',
   'index.html',
@@ -304,7 +304,15 @@ const FILES = [
   'dress-up-studio/paint/necklace-star.png',
   'dress-up-studio/paint/wings-angel.png',
   'dress-up-studio/paint/wings-butterfly.png',
+  'dress-up-studio/paint/wings-dragon.png',
+  'dress-up-studio/paint/wings-dragonfly.png',
   'dress-up-studio/paint/wings-fairy.png',
+  'dress-up-studio/paint/wings-heart.png',
+  'dress-up-studio/paint/wings-ice.png',
+  'dress-up-studio/paint/wings-leaf.png',
+  'dress-up-studio/paint/wings-moon.png',
+  'dress-up-studio/paint/wings-pegasus.png',
+  'dress-up-studio/paint/wings-petal.png',
   'dress-up-studio/studio.js',
   'magical-bakery/art.js',
   'magical-bakery/bakery.js',

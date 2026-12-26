@@ -182,7 +182,9 @@
     ctx.top = fab('topColor', dress ? null : 'topPattern', 'pt');
     ctx.bottom = fab('bottomColor', dress ? null : 'bottomPattern', 'pb');
     ctx.dress = fab('dressColor', dress ? 'dressPattern' : null, 'pd');
-    ctx.shoe = fab('shoeColor'); ctx.hat = fab('hatColor'); ctx.bling = fab('bling'); ctx.wing = fab('wingColor');
+    ctx.shoe = fab('shoeColor'); ctx.hat = fab('hatColor'); ctx.bling = fab('bling');
+    const wing = byId(WING_COLORS, s.wingColor);
+    ctx.wing = { c: wing.c, grad: wing.grad, dark: shade(wing.c, 0.16), light: tint(wing.c, 0.5) };
     return ctx;
   }
 
@@ -581,6 +583,7 @@
   const HATS = list([['none', 'None'], ['crown', 'Crown'], ['tiara', 'Tiara'], ['bow', 'Big bow'], ['headband', 'Headband'], ['flowers', 'Flower crown'],
     ['cat', 'Kitty ears'], ['bunny', 'Bunny ears'], ['unicorn', 'Unicorn'], ['sunhat', 'Sun hat'], ['beanie', 'Bobble hat'],
     ['pearl-band', 'Pearl band'], ['butterfly-band', 'Butterfly band'], ['star-band', 'Star band'], ['ribbon-band', 'Ribbon band']]);
+  const HOOPS = new Set(['headband', 'flowers', 'cat', 'bunny', 'unicorn', 'pearl-band', 'butterfly-band', 'star-band', 'ribbon-band']);
   const band = (d, c) => L(d, LINE, 13) + L(d, c, 8);
   const BAND = 'M130 132 C128 84 162 60 200 60 C238 60 272 84 270 132';
   const PEARL = '#FFF8EF';
@@ -595,7 +598,14 @@
     return m + C(x, y, r * 0.55, '#FFD45C', { stroke: LINE, w: 1.2 });
   }
   function drawHat(ctx, id, k) {
-    if (PAINT['hat-' + id]) return paintLayer('hat-' + id);
+    if (PAINT['hat-' + id]) {
+      if (!HOOPS.has(id)) return tinted('hat-' + id, k.c);
+      // The ends of a headband fade away under her hair, in the picture and in the colour below it.
+      const fill = ctx.uid + '-hoop';
+      ctx.defs.push(`<linearGradient id="${fill}" gradientUnits="userSpaceOnUse" x1="0" y1="116" x2="0" y2="138">` +
+        `<stop offset="0" stop-color="${k.c}"/><stop offset="1" stop-color="${k.c}" stop-opacity="0"/></linearGradient>`);
+      return tinted('hat-' + id, `url(#${fill})`);
+    }
     const gold = '#F6C945', goldD = '#D9A42E';
     switch (id) {
       case 'crown':
@@ -663,10 +673,14 @@
   const BRACELETS = list([['none', 'None'], ['charm', 'Heart charm'], ['beads', 'Candy beads'], ['daisy', 'Daisy bracelet'], ['bangles', 'Double bangles']]);
   const EARRINGS = list([['none', 'None'], ['studs', 'Studs'], ['hoops', 'Hoops'], ['hearts', 'Hearts'], ['stars', 'Stars']]);
   const CARRY = list([['none', 'None'], ['bag', 'Handbag'], ['wand', 'Magic wand'], ['balloon', 'Balloon'], ['straw-bag', 'Straw bag']]);
-  const WINGS = list([['none', 'None'], ['fairy', 'Fairy'], ['butterfly', 'Butterfly'], ['angel', 'Angel']]);
+  const WINGS = list([['none', 'None'], ['fairy', 'Fairy'], ['butterfly', 'Butterfly'], ['angel', 'Angel'],
+    ['pegasus', 'Unicorn'], ['dragonfly', 'Dragonfly'], ['petal', 'Petal'], ['leaf', 'Leaf'],
+    ['heart', 'Heart'], ['moon', 'Moon moth'], ['ice', 'Snow queen'], ['dragon', 'Dragon']]);
+  const WING_COLORS = FABRICS.concat(HAIR_COLORS.filter(c => c.grad));
+  const SHEER = { fairy: 0.84, dragonfly: 0.8, ice: 0.86 };  // wings you can see a little way through
 
   function drawGlasses(ctx, id, k) {
-    if (PAINT['glasses-' + id]) return paintLayer('glasses-' + id);
+    if (PAINT['glasses-' + id]) return tinted('glasses-' + id, k.c);
     const frame = lum(k.c) > 0.85 ? '#C9CED9' : k.c;
     if (id === 'round') return both(P(circ(170, 170, 21), '#FFFFFF', { fo: 0.15, w: 5.5 }) + P(circ(170, 170, 21), 'none', { stroke: frame, w: 3 }) + L('M149 166 L128 160', frame, 3)) +
       L('M191 168 Q200 162 209 168', frame, 3);
@@ -708,7 +722,7 @@
     return both(L('M150 162 L129 157', frame, 3.5) + rims + shine) + L('M192 167 Q200 161 208 167', frame, 3.5);
   }
   function drawNecklace(ctx, id, k) {
-    if (PAINT['necklace-' + id]) return paintLayer('necklace-' + id);
+    if (PAINT['necklace-' + id]) return tinted('necklace-' + id, k.c);
     const pt = t => { const u = 1 - t; return [r1(u * u * 182 + 2 * u * t * 200 + t * t * 218), r1(u * u * 264 + 2 * u * t * 320 + t * t * 264)]; };
     if (id === 'pearls') { let m = ''; for (let i = 0; i <= 10; i++) { const [x, y] = pt(i / 10); m += C(x, y, 3.8, '#FFFDF8', { stroke: '#BBAFC2', w: 1.2 }); } return m; }
     if (id === 'locket') return L('M182 264 Q200 320 218 264', '#E3B23C', 1.8) + P(heart(200, 296, 9), k.c, { w: 2 }) + C(197, 293, 1.8, '#FFFFFF', { op: 0.8 });
@@ -728,8 +742,13 @@
       default: return '';
     }
   }
-  function drawBracelet(id, k) {
-    if (PAINT['bracelet-' + id]) return paintLayer('bracelet-' + id);
+  function drawBracelet(ctx, id, k) {
+    if (PAINT['bracelet-' + id]) {
+      const { top, dress, outfit } = ctx.s, sleeve = outfit === 'dress' ? dress === 'skater' : top === 'hoodie' || top === 'jumper';
+      const m = tinted('bracelet-' + id, k.c);
+      // A long sleeve is wider than her wrist, so the bracelet goes round the cuff.
+      return sleeve ? `<g transform="translate(264 420) scale(1.22) translate(-264 -420)">${m}</g>` : m;
+    }
     // The doll's left wrist is on the right of the frame, clear of the bag and wand.
     const bandPath = 'M254 423 Q264 429 274 421';
     switch (id) {
@@ -744,16 +763,23 @@
     }
   }
   function drawEarrings(ctx, id, k) {
-    if (PAINT['earrings-' + id]) return both(paintLayer('earrings-' + id));
+    if (PAINT['earrings-' + id]) return both(tinted('earrings-' + id, k.c));
     if (id === 'studs') return both(C(124, 186, 4.5, k.c, { stroke: LINE, w: 1.4 }) + C(122.5, 184.5, 1.3, '#FFFFFF'));
     if (id === 'hoops') return both(C(124, 196, 9, 'none', { stroke: '#E3B23C', w: 3 }));
     if (id === 'hearts') return both(L('M124 186 L124 192', '#E3B23C', 1.6) + P(heart(124, 199, 6), k.c, { w: 1.6 }));
     if (id === 'stars') return both(L('M124 186 L124 191', '#E3B23C', 1.6) + P(star(124, 199, 8, 3.5, 5), k.c, { w: 1.4 }));
     return '';
   }
+  // The left wing is painted and the right one is its mirror image. Colour runs from her back out to the tips.
   function drawWings(ctx, id, k) {
-    if (PAINT['wings-' + id]) return paintLayer('wings-' + id);
-    if (id === 'fairy') return both(P('M196 296 C160 236 92 170 58 196 C28 222 70 292 188 314 Z', k.c, { op: 0.62, w: 2.4 }) +
+    if (PAINT['wings-' + id]) {
+      const fill = ctx.uid + '-wing', stops = k.grad || [shade(k.c, 0.1), k.c, tint(k.c, 0.28)];
+      ctx.defs.push(`<linearGradient id="${fill}" gradientUnits="userSpaceOnUse" x1="190" y1="330" x2="50" y2="190">` +
+        stops.map((c, i) => `<stop offset="${r1(i / (stops.length - 1))}" stop-color="${c}"/>`).join('') + '</linearGradient>');
+      return both(tinted('wings-' + id, `url(#${fill})`, SHEER[id]));
+    }
+    // Without paint.js, the newer wings borrow the fairy shape.
+    if (id === 'fairy' || (id !== 'none' && id !== 'butterfly' && id !== 'angel')) return both(P('M196 296 C160 236 92 170 58 196 C28 222 70 292 188 314 Z', k.c, { op: 0.62, w: 2.4 }) +
       P('M190 322 C140 330 84 374 100 416 C116 452 166 400 194 336 Z', k.light, { op: 0.62, w: 2.4 }) +
       L('M190 304 C150 270 110 230 80 210', '#FFFFFF', 2, 0.8) + L('M188 328 C160 360 130 390 112 410', '#FFFFFF', 2, 0.8) +
       F(sparkle(86, 222, 6), '#FFFFFF', 0.9) + F(sparkle(120, 392, 5), '#FFFFFF', 0.9));
@@ -772,8 +798,8 @@
     const hand = union([HAND], ctx.skin, { stroke: ctx.skinLine });
     if (PAINT['carry-' + id]) {
       return id === 'balloon'
-        ? paintLayer('carry-balloon') + `<g transform="${MIRROR}">${hand}</g>`
-        : paintLayer('carry-' + id) + hand;
+        ? tinted('carry-balloon', k.c) + `<g transform="${MIRROR}">${hand}</g>`
+        : tinted('carry-' + id, k.c) + hand;
     }
     if (id === 'bag') return L('M116 456 C114 424 148 424 146 456', LINE, 7) + L('M116 456 C114 424 148 424 146 456', k.dark, 4) + hand +
       P('M104 452 L158 452 L162 496 C162 500 159 502 155 502 L107 502 C103 502 100 500 100 496 Z', k.c) +
@@ -914,7 +940,7 @@
     dress: DRESSES, dressColor: FABRICS, dressPattern: PATTERNS,
     shoes: SHOES, shoeColor: FABRICS, hat: HATS, hatColor: FABRICS,
     glasses: GLASSES, necklace: NECKLACES, bracelet: BRACELETS, earrings: EARRINGS, carry: CARRY, bling: FABRICS,
-    wings: WINGS, wingColor: FABRICS, scene: SCENES,
+    wings: WINGS, wingColor: WING_COLORS, scene: SCENES,
   };
   const DEFAULT = {
     v: 1, skin: 'peach', eyes: 'sparkle', eyeColor: 'brown', mouth: 'smile', lips: 'natural', cheeks: 'blush',
@@ -1000,6 +1026,12 @@
     const [x, y, width, height] = frame;
     return `<image href="paint/${name}.png" x="${x}" y="${y}" width="${width}" height="${height}"${opA(r1(opacity))} onerror="this.remove()"/>`;
   }
+  // Painted props. The part that takes her colour is only shading in the picture, and its outline is the
+  // fifth thing in the frame, so the colour goes underneath.
+  function tinted(name, fill, see) {
+    const shape = PAINT[name] && PAINT[name][4];
+    return (shape ? `<path d="${shape}" fill="${fill}" fill-rule="evenodd"${see ? ` fill-opacity="${see}"` : ''}/>` : '') + paintLayer(name);
+  }
   // Drawn fold and crease lines, left out when a painting supplies the real ones.
   const foldLines = name => (PAINT[name] ? () => '' : L);
   // Clothes and shoes: under paint, the outlines soften towards the fabric's own colour.
@@ -1038,7 +1070,7 @@
       glasses: () => drawGlasses(ctx, s.glasses, ctx.bling),
       hat: () => drawHat(ctx, s.hat, ctx.hat),
       carry: () => drawCarry(ctx, s.carry, ctx.bling),
-      bracelet: () => drawBracelet(s.bracelet, ctx.bling),
+      bracelet: () => drawBracelet(ctx, s.bracelet, ctx.bling),
     };
     const parts = LAYERS.filter(n => !hide.has(n)).map(n => draw[n]());
     return `<defs>${ctx.defs.join('')}</defs>` + parts.join('');
