@@ -122,20 +122,22 @@
     ['rose', 'Rose', '#C95B78'], ['berry', 'Berry', '#8E2F5C'], ['ice', 'Ice blue', '#8FC6EC'],
   ]);
   const PATTERNS = list([
-    ['plain', 'Plain'], ['dots', 'Dots'], ['stripes', 'Stripes'], ['checks', 'Checks'], ['hearts', 'Hearts'], ['stars', 'Stars'],
+    ['plain', 'Plain'], ['dots', 'Dots'], ['stripes', 'Stripes'], ['checks', 'Checks'], ['hearts', 'Hearts'], ['stars', 'Stars'], ['snowflakes', 'Snowflakes'],
   ]);
   const byId = (arr, id) => arr.find(x => x.id === id) || arr[0];
 
-  function patternDef(id, kind, base) {
-    const light = lum(base) > 0.7;
-    const m = light ? shade(base, 0.4) : '#FFFFFF', op = light ? 0.5 : 0.6;
+  // rainbow: the colour underneath changes, so the pattern is always white. big: how much larger to draw it.
+  function patternDef(id, kind, base, { rainbow, big } = {}) {
+    const light = lum(base) > 0.7 && !rainbow;
+    const m = light ? shade(base, 0.4) : '#FFFFFF', op = (light ? 0.5 : rainbow ? 0.75 : 0.6) + (big ? 0.12 : 0), z = big ? 1.45 : 1;
     let w = 18, h = 18, body = '';
     if (kind === 'dots') body = C(4.5, 4.5, 2.6, m) + C(13.5, 13.5, 2.6, m);
     else if (kind === 'stripes') { w = 16; h = 16; body = `<rect x="0" y="0" width="16" height="6" fill="${m}"/>`; }
     else if (kind === 'checks') { w = 20; h = 20; body = `<rect x="0" y="0" width="10" height="20" fill="${m}" opacity=".6"/><rect x="0" y="0" width="20" height="10" fill="${m}" opacity=".6"/>`; }
-    else if (kind === 'hearts') { w = 24; h = 24; body = F(heart(6, 7, 3.4), m) + F(heart(18, 19, 3.4), m); }
-    else if (kind === 'stars') { w = 26; h = 26; body = F(star(7, 7, 4.6, 2, 5), m) + F(star(20, 20, 4.6, 2, 5), m); }
-    return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"><g opacity="${op}">${body}</g></pattern>`;
+    else if (kind === 'hearts') { w = 24; h = 24; body = F(heart(6, 7, 3.4 * z), m) + F(heart(18, 19, 3.4 * z), m); }
+    else if (kind === 'stars') { w = 26; h = 26; body = F(star(7, 7, 4.6 * z, 2 * z, 5), m) + F(star(20, 20, 4.6 * z, 2 * z, 5), m); }
+    else if (kind === 'snowflakes') { w = 28; h = 28; body = flake(7.5, 7.5, 5.8 * z ** 0.4, m, 1.5) + flake(21.5, 21.5, 5.8 * z ** 0.4, m, 1.5); }
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"${big ? ` patternTransform="rotate(-14) scale(${big})"` : ''}><g opacity="${op}">${body}</g></pattern>`;
   }
 
   /* ---------- body geometry ---------- */
@@ -200,6 +202,12 @@
     ctx.shoe = fab('shoeColor'); ctx.hat = fab('hatColor'); ctx.bling = fab('bling');
     const wing = byId(WING_COLORS, s.wingColor);
     ctx.wing = { c: wing.c, grad: wing.grad, dark: shade(wing.c, 0.16), light: tint(wing.c, 0.5) };
+    if (s.wings !== 'none' && s.wingPattern !== 'plain') {
+      ctx.defs.push(patternDef(uid + '-pw', s.wingPattern, wing.c, { rainbow: !!wing.grad, big: { stripes: 1.3, checks: 1.4, dots: 1.5 }[s.wingPattern] || 1.6 }));
+      ctx.wing.over = `url(#${uid}-pw)`;
+    }
+    const coat = byId(PET_COLORS, s.petColor);
+    ctx.pet = coat.id === 'natural' ? { c: PET_COATS[s.pet] || coat.c } : coat;
     return ctx;
   }
 
@@ -229,7 +237,67 @@
   const HAIRS = list([
     ['long', 'Long'], ['wavy', 'Wavy'], ['bob', 'Bob'], ['pigtails', 'Pigtails'],
     ['ponytail', 'Ponytail'], ['buns', 'Space buns'], ['plaits', 'Plaits'], ['curly', 'Curly'],
+    ['side-plait', 'Side plait'], ['mermaid', 'Mermaid'], ['ringlets', 'Ringlets'], ['half-up', 'Half up'],
+    ['ballet-bun', 'Ballet bun'], ['puffs', 'Puffs'], ['beads', 'Beads'], ['short', 'Short'],
   ]);
+  // The newer styles are lists of shapes: behind her head, then in front of her shoulders. Lines are the strands
+  // drawn when there is no painting. Ties and beads take the sparkle colour and always go on top.
+  const chain = (n, at) => Array.from({ length: n }, (_, i) => at(i, i / (n - 1)));
+  const drop = (n, x, y, step, rx, ry, sway = 0) => chain(n, i => [r1(x + (i % 2 ? sway : -sway)), r1(y + i * step), rx, ry]);
+  const lumps = spots => spots.map(([x, y, rx, ry]) => ell(x, y, rx, ry));
+  const dips = spots => spots.map(([x, y, rx, ry]) => `M${r1(x - rx * 0.8)} ${r1(y - ry * 0.3)} Q${x} ${r1(y + ry * 0.8)} ${r1(x + rx * 0.8)} ${r1(y - ry * 0.1)}`).join(' ');
+  const SIDE_PLAIT = chain(9, (i, t) => [r1(278 - 34 * t * t), 226 + 22 * i, r1(17 - 4 * t), r1(15 - 2.5 * t)]);
+  const CAP_UP = 'M200 54 C140 54 112 98 117 158 C119 178 126 190 136 198 L264 198 C274 190 281 178 283 158 C288 98 260 54 200 54 Z';
+  const lean = (spots, x0, x1) => spots.map(([x, y, rx, ry], i) => [r1(x + x0 + (x1 - x0) * Math.min(1, i / 5)), y, rx, ry]);  // out from her head, then straight down
+  const RINGLETS = [lean(drop(12, 104, 118, 19, 14, 12, 3), 20, 0), drop(11, 126, 180, 19, 14, 12, -3), drop(9, 150, 214, 19, 14, 12, 3)].flat();
+  const RINGLET_LOCK = drop(9, 132, 146, 18, 11, 10.5, 2.5);
+  const BEADED = [lean(drop(20, 105, 122, 12.5, 6.5, 7.5), 17, 0), ...[[121, 200, 16], [137, 208, 15], [153, 214, 16]].map(([x, y, n]) => drop(n, x, y, 12.5, 6.5, 7.5))];
+  const BEADED_LOCK = drop(12, 128, 156, 12.5, 6.5, 7.5);
+  const HAIR_PUFF = [[104, 86, 33], ...chain(11, i => { const a = i * Math.PI * 2 / 11; return [r1(104 + 29 * Math.cos(a)), r1(86 + 29 * Math.sin(a)), 14]; })].map(([x, y, r]) => circ(x, y, r));
+  const bead = (x, y, c) => C(x, y, 5.2, c, { stroke: LINE, w: 1.8 });
+  const beadEnd = (spots, k) => { const [x, y] = spots[spots.length - 1]; return bead(x, y + 9, k.c) + bead(x, y + 19, k.light); };
+  const BUN_TIE = (y, k) => E(200, y, 21, 6.5, k.c, { stroke: LINE, w: 2.4 });
+  const STYLES = {
+    'side-plait': {
+      back: [CAP_UP, 'M252 120 C294 148 302 200 292 236 C282 252 256 248 248 226 Z'],
+      locks: [...pair(LOCK.wisp), ...lumps(SIDE_PLAIT), 'M234 410 C228 432 238 446 246 454 C258 446 264 430 256 410 Z'],
+      lockLines: SIDE_PLAIT.map(([x, y, rx], i) => `M${r1(x - rx * 0.8)} ${y - (i % 2 ? 6 : -4)} Q${x} ${y + 6} ${r1(x + rx * 0.8)} ${y - (i % 2 ? -4 : 6)}`).join(' '),
+      frontTies: k => E(245, 415, 12, 7, k.c, { stroke: LINE, w: 2.4 }),
+    },
+    mermaid: {
+      back: ['M200 54 C136 54 106 98 108 152 C92 196 114 230 98 276 C82 322 108 352 90 400 C80 436 96 466 112 488 C126 476 138 492 156 482 C172 498 188 486 200 494 C212 486 228 498 244 482 C262 492 274 476 288 488 C304 466 320 436 310 400 C292 352 318 322 302 276 C286 230 308 196 292 152 C294 98 264 54 200 54 Z'],
+      backLines: 'M110 290 C98 330 118 366 104 410 C98 436 106 456 116 470 M290 290 C302 330 282 366 296 410 C302 436 294 456 284 470 M132 300 C120 350 138 390 128 440 M268 300 C280 350 262 390 272 440',
+      locks: pair('M124 124 C106 170 128 200 112 240 C100 278 126 304 114 344 C108 366 122 384 134 390 C148 380 154 364 150 346 C140 308 156 268 144 226 C134 190 150 164 148 132 Z'),
+      lockLines: 'M132 150 C122 190 138 214 126 250 C116 284 138 310 128 350 M268 150 C278 190 262 214 274 250 C284 284 262 310 272 350',
+    },
+    ringlets: {
+      back: [BACK.cap, ...lumps(RINGLETS).flatMap(pair)], backLines: pair(dips(RINGLETS)).join(' '),
+      locks: [...pair(LOCK.wisp), ...lumps(RINGLET_LOCK).flatMap(pair)], lockLines: pair(dips(RINGLET_LOCK)).join(' '),
+    },
+    'half-up': {
+      back: ['M200 54 C140 54 110 98 112 154 C104 230 94 320 110 398 C122 422 150 426 168 412 C190 426 210 426 232 412 C250 426 278 422 290 398 C306 320 296 230 288 154 C290 98 260 54 200 54 Z', circ(200, 38, 25)],
+      backLines: 'M184 40 C186 24 212 24 214 40 C214 50 200 52 196 44 M126 250 C116 310 118 360 128 402 M274 250 C284 310 282 360 272 402 M144 280 C138 330 140 370 148 408 M256 280 C262 330 260 370 252 408',
+      locks: pair(LOCK.wisp), frontTies: k => BUN_TIE(60, k),
+    },
+    'ballet-bun': {
+      back: [CAP_UP, circ(200, 32, 32)], backLines: 'M176 36 C178 12 218 10 222 34 C222 50 196 54 190 40 C190 30 206 28 208 36',
+      locks: pair(LOCK.wisp), frontTies: k => BUN_TIE(60, k),
+    },
+    puffs: {
+      back: [CAP_UP, ...HAIR_PUFF.flatMap(pair)], backLines: pair('M82 74 C84 62 98 62 98 74 M104 60 C108 50 122 54 118 66 M84 98 C80 110 96 114 98 102 M108 92 C108 80 124 82 122 94 M106 116 C112 124 124 118 120 108').join(' '),
+      locks: pair(LOCK.wisp), frontTies: k => both(E(131, 101, 7, 12, k.c, { stroke: LINE, w: 2.4, t: 'rotate(28 131 101)' })),
+    },
+    beads: {
+      back: [CAP_UP, ...BEADED.flatMap(lumps).flatMap(pair)], backLines: pair(BEADED.map(dips).join(' ')).join(' '),
+      backTies: k => both(BEADED.map(spots => beadEnd(spots, k)).join('')),
+      locks: [...pair(LOCK.wisp), ...lumps(BEADED_LOCK).flatMap(pair)], lockLines: pair(dips(BEADED_LOCK)).join(' '),
+      frontTies: k => both(beadEnd(BEADED_LOCK, k)),
+    },
+    short: {
+      back: ['M200 51 C134 51 105 98 110 150 C110 170 106 184 96 194 C107 198 117 195 124 189 C122 201 117 210 109 217 C124 220 138 213 145 201 L255 201 C262 213 276 220 291 217 C283 210 278 201 276 189 C283 195 293 198 304 194 C294 184 290 170 290 150 C295 98 266 51 200 51 Z'],
+      locks: pair(LOCK.wisp),
+    },
+  };
 
   function braid(ctx) {
     const ds = [];
@@ -248,6 +316,11 @@
     const st = ctx.s.hair, h = ctx.hair, sh = ctx.hairShade;
     const paint = paintLayer(`hair-${st}-back`, ctx.hairPaintOpacity);
     const outline = paint ? hairOutline(ctx) : {};
+    const style = STYLES[st];
+    if (style) {
+      return union(style.back, h, outline) + (paint || !style.backLines ? '' : L(style.backLines, sh, 2.2, 0.8)) +
+        paint + (style.backTies ? style.backTies(ctx.bling) : '');
+    }
     let m = '';
     let ties = '';
     if (st === 'long' || st === 'wavy' || st === 'bob') {
@@ -281,8 +354,10 @@
   // part: undefined = all of it; 'fringe' or 'locks' = just that piece, flat (the art tools use these as masks).
   function frontHair(ctx, part) {
     const st = ctx.s.hair, h = ctx.hair, sh = ctx.hairShade;
+    const style = STYLES[st];
     if (part === 'fringe') return st === 'curly' ? '' : union([byId(FRINGES, ctx.s.fringe).d], h);
     if (part === 'locks') {
+      if (style) return union(style.locks, h);
       if (st === 'curly') return union([CURLY_CAP].concat(CURLS_FRONT.map(([x, y, r]) => circ(x, y, r))), h);
       return union(pair(LOCK[st] || LOCK.wisp), h) + (st === 'plaits' ? both(braid(ctx)) : '');
     }
@@ -296,14 +371,16 @@
     } else {
       const fr = byId(FRINGES, ctx.s.fringe);
       const lock = LOCK[st] || LOCK.wisp;
-      m += union([fr.d].concat(pair(lock)), h, outline);
+      m += union([fr.d].concat(style ? style.locks : pair(lock)), h, outline);
+      if (style && style.lockLines && !locksPaint) m += L(style.lockLines, sh, 2, 0.8);
       if (!fringePaint) m += L('M200 62 C194 80 188 96 186 106', sh, 2.2, 0.7) + L('M224 64 C234 80 240 96 242 110', sh, 2.2, 0.7) + L('M174 66 C164 80 156 96 152 110', sh, 2.2, 0.7);
-      if (!locksPaint) m += both(L('M134 140 C128 170 128 200 130 230', sh, 2, 0.6));
+      if (!locksPaint && !style) m += both(L('M134 140 C128 170 128 200 130 230', sh, 2, 0.6));
     }
     if (!fringePaint && !(st === 'curly' && locksPaint)) m += L('M150 82 C172 68 228 68 250 82', '#FFFFFF', 6, 0.3);
     if (st === 'plaits') m += both(braid(ctx));
     m += locksPaint + fringePaint;
     if (st === 'ponytail') m += E(250, 70, 11, 8, ctx.bling.c, { stroke: LINE, w: 2.4, t: 'rotate(35 250 70)' });
+    if (style && style.frontTies) m += style.frontTies(ctx.bling);
     return m;
   }
 
@@ -774,6 +851,15 @@
     ['heart', 'Heart'], ['moon', 'Moon moth'], ['ice', 'Snow queen'], ['dragon', 'Dragon']]);
   const WING_COLORS = FABRICS.concat(HAIR_COLORS.filter(c => c.grad));
   const SHEER = { fairy: 0.84, dragonfly: 0.8, ice: 0.86 };  // wings you can see a little way through
+  const PETS = list([['none', 'None'], ['kitten', 'Kitten'], ['puppy', 'Puppy'], ['bunny', 'Bunny'], ['fox', 'Fox cub'],
+    ['penguin', 'Penguin'], ['polar-bear', 'Polar bear'], ['unicorn', 'Unicorn'], ['dragon', 'Dragon']]);
+  // "Natural" gives each pet its own coat; the rest are the same for every pet.
+  const PET_COATS = { kitten: '#F0A868', puppy: '#B98258', bunny: '#B9AFB4', fox: '#EC8648', penguin: '#5E7196', 'polar-bear': '#F6F1EA', unicorn: '#F3D3EA', dragon: '#86CF9A' };
+  const PET_COLORS = list([
+    ['natural', 'Natural', '#F0A868', { swatch: 'conic-gradient(#F0A868 0 33%, #FBF8F5 0 66%, #9A6A48 0)' }],
+    ['cream', 'Cream', '#F5E2C4'], ['ginger', 'Ginger', '#EE9A54'], ['brown', 'Brown', '#9A6A48'], ['grey', 'Grey', '#A6A4B2'],
+  ]).concat(['white', 'black', 'pink', 'rose', 'coral', 'yellow', 'mint', 'green', 'teal', 'sky', 'blue', 'lilac', 'purple'].map(id => byId(FABRICS, id)),
+    HAIR_COLORS.filter(c => c.grad));
 
   function drawGlasses(ctx, id, k) {
     if (PAINT['glasses-' + id]) return tinted('glasses-' + id, k.c);
@@ -872,7 +958,7 @@
       const fill = ctx.uid + '-wing', stops = k.grad || [shade(k.c, 0.1), k.c, tint(k.c, 0.28)];
       ctx.defs.push(`<linearGradient id="${fill}" gradientUnits="userSpaceOnUse" x1="190" y1="330" x2="50" y2="190">` +
         stops.map((c, i) => `<stop offset="${r1(i / (stops.length - 1))}" stop-color="${c}"/>`).join('') + '</linearGradient>');
-      return both(tinted('wings-' + id, `url(#${fill})`, SHEER[id]));
+      return both(tinted('wings-' + id, `url(#${fill})`, SHEER[id], k.over));
     }
     // Without paint.js, the newer wings borrow the fairy shape.
     if (id === 'fairy' || (id !== 'none' && id !== 'butterfly' && id !== 'angel')) return both(P('M196 296 C160 236 92 170 58 196 C28 222 70 292 188 314 Z', k.c, { op: 0.62, w: 2.4 }) +
@@ -912,6 +998,22 @@
       L('M104 475 Q129 483 155 475 M105 482 Q129 491 154 482 M106 490 Q130 498 153 490', '#B67F51', 1.5) +
       L('M100 465 Q129 473 158 465', k.c, 5) + flower(145, 480, k.light, 4.5);
     return '';
+  }
+
+  // The pet sits on the right, in front of any gown. Her colour is its coat; tummies, eyes and horns keep their own.
+  function drawPet(ctx, id, k) {
+    if (id === 'none') return '';
+    let fill = k.c;
+    if (k.grad) {
+      fill = `url(#${ctx.uid}-coat)`;
+      ctx.defs.push(`<linearGradient id="${ctx.uid}-coat" gradientUnits="userSpaceOnUse" x1="300" y1="552" x2="330" y2="686">` +
+        k.grad.map((c, i) => `<stop offset="${r1(i / (k.grad.length - 1))}" stop-color="${c}"/>`).join('') + '</linearGradient>');
+    }
+    const ground = E(320, 683, 44, 7, '#2A1B33', { op: 0.13 });
+    if (PAINT['pet-' + id]) return ground + tinted('pet-' + id, fill);
+    // Without paint.js, every pet is a simple round-eared friend.
+    return ground + union([ell(320, 650, 34, 32), circ(320, 600, 32), circ(298, 574, 12), circ(342, 574, 12)], fill) +
+      E(320, 658, 18, 20, '#FFFFFF', { op: 0.75 }) + C(309, 600, 4, DARK) + C(331, 600, 4, DARK) + E(320, 611, 5, 3.6, DARK) + L('M313 618 Q320 624 327 618', DARK, 2);
   }
 
   /* ---------- scenes ---------- */
@@ -963,6 +1065,42 @@
       E(200, 692, 140, 36, '#E1BFD2') + E(200, 692, 122, 27, '#EDCCDC') +
       both(L('M56 602 L56 511', '#735B79', 5) + C(56, 504, 17, '#FFDDA0', { op: 0.24 }) +
         P('M43 494 L69 494 L65 516 L47 516 Z', '#FFE8AB', { stroke: '#735B79', w: 2 }) + L('M42 493 L56 481 L70 493 Z', '#735B79', 3));
+  }
+  // An ice throne-room: crystal walls, tall windows on to snowy mountains, icicles, and a shining floor.
+  function icePalaceScene(uid) {
+    const crystal = (x, y, w, h, turn, fill = '#BFE3FA') => `<g transform="rotate(${turn} ${x} ${y})">` +
+      P(`M${x - w} ${y} L${x - w} ${y - h * 0.72} L${x} ${y - h} L${x + w} ${y - h * 0.72} L${x + w} ${y} Z`, fill, { stroke: ICE_LINE, w: 2 }) +
+      F(`M${x - w} ${y} L${x - w} ${y - h * 0.72} L${x} ${y - h} L${x - w * 0.15} ${y} Z`, '#FFFFFF', 0.5) + '</g>';
+    const arch = x => {
+      const d = `M${x - 62} 540 L${x - 62} 214 C${x - 62} 150 ${x - 30} 116 ${x} 84 C${x + 30} 116 ${x + 62} 150 ${x + 62} 214 L${x + 62} 540 Z`;
+      const inside = `<clipPath id="${uid}-w${x + 900}"><path d="${d}"/></clipPath><g clip-path="url(#${uid}-w${x + 900})">` +
+        F(d, `url(#${uid}-out)`) +
+        F(`M${x - 90} 480 L${x - 34} 322 L${x - 8} 382 L${x + 28} 290 L${x + 90} 470 L${x + 90} 560 L${x - 90} 560 Z`, '#8FA6DC') +
+        F(`M${x - 34} 322 L${x - 48} 362 L${x - 34} 354 L${x - 24} 366 L${x - 18} 359 Z M${x + 28} 290 L${x + 11} 332 L${x + 27} 322 L${x + 40} 336 L${x + 46} 326 Z`, '#FFFFFF') +
+        F(`M${x - 90} 500 C${x - 40} 462 ${x + 30} 470 ${x + 90} 492 L${x + 90} 560 L${x - 90} 560 Z`, '#F4FAFF') +
+        [[-34, 190], [18, 168], [-8, 246], [36, 234], [-44, 280]].map(([dx, y], i) => C(x + dx, y, 2 + i % 2, '#FFFFFF')).join('') + '</g>';
+      return inside + L(d, '#F2FAFF', 13) + L(d, ICE_LINE, 2) + L(`M${x} 96 L${x} 540 M${x - 58} 250 L${x + 58} 250 M${x - 58} 400 L${x + 58} 400`, '#F2FAFF', 5);
+    };
+    const pillar = x => F(`M${x - 21} -900 L${x + 21} -900 L${x + 21} 596 L${x - 21} 596 Z`, '#CDE8FA') + F(`M${x - 21} -900 L${x - 7} -900 L${x - 7} 596 L${x - 21} 596 Z`, '#FFFFFF', 0.65) +
+      L(`M${x - 21} -900 L${x - 21} 596 M${x + 21} -900 L${x + 21} 596 M${x + 7} -900 L${x + 7} 596`, '#93BEDF', 2) +
+      P(`M${x - 32} 598 L${x - 26} 566 L${x + 26} 566 L${x + 32} 598 Z`, '#E8F6FF', { stroke: ICE_LINE, w: 2 });
+    const icicles = [-520, -400, -300, -190, -30, 76, 158, 242, 324, 430, 590, 700, 800, 920].map((x, i) => {
+      const h = 46 + (i * 37) % 52, w = 13 + (i * 5) % 7;
+      return F(`M${x - w} -44 L${x + w} -44 L${x} ${h - 44} Z`, '#E4F5FF') + L(`M${x - w} -44 L${x} ${h - 44} L${x + w} -44`, '#8FBDE0', 1.6);
+    }).join('');
+    const drift = [[-300, 610, 80], [-180, 604, 60], [600, 606, 70], [740, 612, 90]].map(([x, y, r]) => E(x, y, r, r * 0.28, '#FFFFFF')).join('');
+    return `<defs>${SKY(uid + '-sky', '#A9D2F2', '#DDF0FF')}<linearGradient id="${uid}-out" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="540"><stop offset="0" stop-color="#6E8FD6"/><stop offset=".55" stop-color="#B7B6EC"/><stop offset="1" stop-color="#FAD9EC"/></linearGradient>` +
+      `<linearGradient id="${uid}-ice" gradientUnits="userSpaceOnUse" x1="0" y1="590" x2="0" y2="760"><stop offset="0" stop-color="#B4DAF3"/><stop offset="1" stop-color="#E9F7FF"/></linearGradient>` +
+      `<radialGradient id="${uid}-glow"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".85"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>` +
+      BIG(`url(#${uid}-sky)`) + `<rect x="-1400" y="-900" width="3200" height="856" fill="#CFE8FA"/>` + L('M-1400 -44 L1800 -44', '#8FBDE0', 3) +
+      [-430, -190, 50, 350, 590, 830].map(arch).join('') + [-310, -70, 200, 470, 710].map(pillar).join('') + icicles +
+      C(200, 330, 250, `url(#${uid}-glow)`) + FLOOR(`url(#${uid}-ice)`, 592) + L('M-1400 592 L1800 592', '#8FBDE0', 3) +
+      L('M200 592 L200 900 M110 592 L-60 900 M290 592 L460 900 M20 592 L-320 900 M380 592 L720 900 M-160 592 L-800 900 M560 592 L1200 900 M-1400 640 L1800 640 M-1400 716 L1800 716', '#FFFFFF', 2, 0.6) +
+      E(200, 684, 158, 30, '#FFFFFF', { op: 0.55 }) + L('M42 684 A158 30 0 0 0 358 684 A158 30 0 0 0 42 684', '#8FBDE0', 2, 0.7) + drift +
+      crystal(-52, 612, 15, 96, -14) + crystal(-20, 616, 12, 66, 10, '#D6EEFC') + crystal(-86, 618, 12, 62, -26, '#D6EEFC') +
+      crystal(452, 612, 15, 96, 14) + crystal(420, 616, 12, 66, -10, '#D6EEFC') + crystal(486, 618, 12, 62, 26, '#D6EEFC') +
+      [[104, 30, 13], [300, 26, 15], [40, 66, 10], [366, 64, 10],[-250, 60, 13], [650, 50, 13]].map(([x, y, s]) => flake(x, y, s, '#FFFFFF', 2.4)).join('') +
+      [[62, 640], [338, 646], [120, 712], [292, 716], [-140, 670], [540, 676]].map(([x, y], i) => F(sparkle(x, y, 7 + i % 2 * 3), '#FFFFFF', 0.95)).join('');
   }
   const SCENES = [
     { id: 'studio', name: 'Studio', draw: u => `<defs>${SKY(u + '-sky', '#FCE4F0', '#F1ECFF')}<radialGradient id="${u}-glow"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>` +
@@ -1019,6 +1157,7 @@
     { id: 'teddy-picnic', name: 'Teddy’s Picnic', draw: picnicScene },
     { id: 'rainbow-runway', name: 'Rainbow Runway', draw: rainbowScene },
     { id: 'moonlight-ball', name: 'Moonlight Ball', draw: moonlightScene },
+    { id: 'ice-palace', name: 'Ice palace', draw: icePalaceScene },
   ];
 
   const INVITATIONS = ['teddy-picnic', 'rainbow-runway', 'moonlight-ball'];
@@ -1036,7 +1175,7 @@
     dress: DRESSES, dressColor: FABRICS, dressPattern: PATTERNS,
     shoes: SHOES, shoeColor: FABRICS, hat: HATS, hatColor: FABRICS,
     glasses: GLASSES, necklace: NECKLACES, bracelet: BRACELETS, earrings: EARRINGS, carry: CARRY, bling: FABRICS,
-    wings: WINGS, wingColor: WING_COLORS, scene: SCENES,
+    wings: WINGS, wingColor: WING_COLORS, wingPattern: PATTERNS, pet: PETS, petColor: PET_COLORS, scene: SCENES,
   };
   const DEFAULT = {
     v: 1, skin: 'peach', eyes: 'sparkle', eyeColor: 'brown', mouth: 'smile', lips: 'natural', cheeks: 'blush',
@@ -1044,17 +1183,17 @@
     top: 'blouse', topColor: 'pink', topPattern: 'plain', bottom: 'tutu', bottomColor: 'lilac', bottomPattern: 'plain',
     dress: 'princess', dressColor: 'sky', dressPattern: 'plain', outfit: 'separates',
     shoes: 'maryjanes', shoeColor: 'rose', hat: 'none', hatColor: 'pink',
-    glasses: 'none', necklace: 'none', bracelet: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac',
-    scene: 'studio',
+    glasses: 'none', necklace: 'none', bracelet: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac', wingPattern: 'plain',
+    pet: 'none', petColor: 'natural', scene: 'studio',
   };
   // Tile crops (x y w h in the doll frame) so each wardrobe tile shows the part that changes.
   const VIEWS = {
     eyes: '136 128 128 80', mouth: '170 184 60 44', cheeks: '128 140 144 90',
-    hair: '66 30 268 320', fringe: '106 44 188 150',
+    hair: '56 -4 288 400', fringe: '106 44 188 150',
     top: '96 236 208 200', bottom: '96 352 208 320', dress: '66 236 268 436',
     shoes: '146 550 108 128', hat: '76 -14 248 200',
     glasses: '114 128 172 88', necklace: '146 226 108 92', bracelet: '239 403 49 49', earrings: '100 136 200 96',
-    carry: '40 200 320 320', wings: '0 130 400 380', scene: '-200 -40 800 800',
+    carry: '40 200 320 320', wings: '0 130 400 380', pet: '252 540 134 154', scene: '-200 -40 800 800',
   };
   const isDressKey = k => k === 'dress' || k === 'dressColor' || k === 'dressPattern';
   const isSeparatesKey = k => /^(top|bottom)(Color|Pattern)?$/.test(k);
@@ -1102,7 +1241,8 @@
       dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: rnd() < 0.45 ? 'dress' : 'separates',
       shoes: pick(real(SHOES)), shoeColor: th[2], hat: maybe(0.55, HATS), hatColor: th[2],
       glasses: maybe(0.25, GLASSES), necklace: maybe(0.4, NECKLACES), earrings: maybe(0.4, EARRINGS), carry: maybe(0.35, CARRY),
-      bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], scene: pick(SCENES), bracelet: maybe(0.4, BRACELETS),
+      bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], wingPattern: pat(), scene: pick(SCENES), bracelet: maybe(0.4, BRACELETS),
+      pet: maybe(0.35, PETS), petColor: rnd() < 0.6 ? 'natural' : pick(PET_COLORS),
     });
   }
 
@@ -1124,9 +1264,10 @@
   }
   // Painted props. The part that takes her colour is only shading in the picture, and its outline is the
   // fifth thing in the frame, so the colour goes underneath.
-  function tinted(name, fill, see) {
+  function tinted(name, fill, see, over) {
     const shape = PAINT[name] && PAINT[name][4];
-    return (shape ? `<path d="${shape}" fill="${fill}" fill-rule="evenodd"${see ? ` fill-opacity="${see}"` : ''}/>` : '') + paintLayer(name);
+    const cut = (paint, op) => `<path d="${shape}" fill="${paint}" fill-rule="evenodd"${op ? ` fill-opacity="${op}"` : ''}/>`;
+    return (shape ? cut(fill, see) + (over ? cut(over) : '') : '') + paintLayer(name);
   }
   // Drawn fold and crease lines, left out when a painting supplies the real ones.
   const foldLines = name => (PAINT[name] ? () => '' : L);
@@ -1137,7 +1278,7 @@
   }
   // Draw order, back to front. Each name is one layer that hand-made art can replace later.
   const LAYERS = ['shadow', 'wings', 'backHair', 'legs', 'shoes', 'torso', 'lower', 'forearms', 'upper', 'hands',
-    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'carry', 'bracelet'];
+    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'carry', 'bracelet', 'pet'];
   // The doll alone (no scene), in the 400 x 720 frame. uid keeps gradient/pattern ids unique per <svg>.
   // opts.hide: layer names to leave out (the art template tool uses this for a bald, blank-faced doll).
   function renderDoll(look, uid, opts) {
@@ -1173,6 +1314,7 @@
       hat: () => drawHat(ctx, s.hat, ctx.hat),
       carry: () => drawCarry(ctx, s.carry, ctx.bling),
       bracelet: () => drawBracelet(ctx, s.bracelet, ctx.bling),
+      pet: () => drawPet(ctx, s.pet, ctx.pet),
     };
     const parts = LAYERS.filter(n => !hide.has(n)).map(n => draw[n]());
     return `<defs>${ctx.defs.join('')}</defs>` + parts.join('');
@@ -1183,14 +1325,15 @@
   }
   // A fabric swatch (40 x 40) showing a pattern in a colour.
   function renderSwatch(colorId, patternId, uid) {
-    const c = byId(FABRICS, colorId).c, id = uid || 'w' + (++seq);
+    const { c, grad } = byId(WING_COLORS, colorId), id = uid || 'w' + (++seq);
     const over = patternId && patternId !== 'plain' ? `<rect width="40" height="40" fill="url(#${id})"/>` : '';
-    return `<defs>${over ? patternDef(id, patternId, c) : ''}</defs><rect width="40" height="40" fill="${c}"/>${over}`;
+    const fade = grad ? `<linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1">${grad.map((g, i) => `<stop offset="${r1(i / (grad.length - 1))}" stop-color="${g}"/>`).join('')}</linearGradient>` : '';
+    return `<defs>${over ? patternDef(id, patternId, c, { rainbow: !!grad }) : ''}${fade}</defs><rect width="40" height="40" fill="${grad ? `url(#${id}-g)` : c}"/>${over}`;
   }
   // CSS background for a colour swatch button (gradients for rainbow hair).
   function swatchCss(key, id) {
     const item = byId(LISTS[key], id);
-    return item.grad ? `linear-gradient(160deg, ${item.grad.join(', ')})` : item.c;
+    return item.swatch || (item.grad ? `linear-gradient(160deg, ${item.grad.join(', ')})` : item.c);
   }
   const MAX_PHOTOS = 18;
   function normalisePhotos(raw) {

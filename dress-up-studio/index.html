@@ -146,12 +146,28 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .empty { color: var(--ink-soft); font-weight: 700; margin: 12px 2px; }
 .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px 8px; margin-top: 12px; }
 .photo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.photo .del {
-  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px; border-radius: 14px;
+.photo-row { display: flex; gap: 4px; }
+.photo-row button {
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 46px; padding: 4px; border-radius: 14px;
   border: 2px solid transparent; background: none; color: var(--ink-soft); font: 700 0.9rem/1 var(--font-read);
 }
-.photo .del .line-icon { width: 20px; height: 20px; }
-.photo .del.sure { background: var(--danger); color: #FFFFFF; }
+.photo-row .line-icon { width: 22px; height: 22px; }
+.photo-row .send { border-color: var(--edge); background: var(--tile); color: var(--accent); }
+.photo-row .send:disabled { opacity: 0.45; }
+.photo-row .sure { background: var(--danger); color: #FFFFFF; }
+.photo-row:has(.sure) .send { display: none; }
+
+/* The finished picture, ready to keep or send */
+.picture-box {
+  width: min(94vw, 460px); max-width: none; max-height: 94vh; max-height: 94dvh; padding: 14px; border: 3px solid var(--edge); border-radius: 24px;
+  background: var(--panel); color: var(--ink); overflow: hidden;
+}
+.picture-box[open] { display: flex; flex-direction: column; gap: 10px; }
+.picture-box::backdrop { background: rgba(30, 22, 54, 0.6); }
+.picture-show { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; }
+.picture-show > * { display: block; max-width: 100%; max-height: min(66vh, 94vh - 164px); max-height: min(66dvh, 94dvh - 164px); object-fit: contain; border-radius: 8px; box-shadow: 0 0 0 2px var(--edge); }
+.picture-box p { margin: 0; text-align: center; text-wrap: balance; font-weight: 700; color: var(--ink-soft); }
+.picture-box .actions .act { flex: 1 1 0; flex-direction: row; font-size: 1.05rem; min-height: 54px; }
 
 @media (min-width: 700px) {
   .app {
@@ -169,8 +185,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 }
 @media (min-width: 700px) and (max-height: 900px) {
   .tabs { gap: 4px; }
-  .tab { min-height: 52px; padding: 1px 4px; }
-  .tab svg { height: 30px; }
+  .tab { min-height: 48px; padding: 0 4px; }
+  .tab svg { height: 27px; }
 }
 @media (min-width: 700px) and (orientation: portrait) {
   .tiles.few { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -224,6 +240,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     <div id="dock" class="dock"></div>
   </section>
 </main>
+<dialog id="pictureBox" class="picture-box" aria-label="Your picture">
+  <div id="pictureShow" class="picture-show"></div>
+  <p id="pictureNote"></p>
+  <div class="actions">
+    <button id="pictureDone" class="act soft" type="button">Done</button>
+    <button id="pictureSend" class="act" type="button">Send or save</button>
+  </div>
+</dialog>
+<script src="picture.js"></script>
 <script src="paint.js"></script>
 <script src="doll.js"></script>
 <script src="studio.js"></script>

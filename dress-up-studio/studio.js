@@ -100,13 +100,16 @@
       { label: 'Glasses', pic: art('134 138 132 62', ['glasses'], { glasses: 'hearts', bling: 'rose' }), shelf: [tiles('glasses')], dock: [swatches('bling', 'Sparkle colour')] },
       { label: 'Earrings', pic: art('108 178 32 30', ['earrings'], { earrings: 'stars', bling: 'gold' }), shelf: [tiles('earrings')], dock: [swatches('bling', 'Sparkle colour')] },
       { label: 'Hold', pic: art('82 402 100 118', ['carry'], { carry: 'bag', bling: 'purple' }), shelf: [tiles('carry')], dock: [swatches('bling', 'Sparkle colour')] }] },
-    { id: 'wings', icon: art('24 178 352 280', ['wings'], { wings: 'butterfly', wingColor: 'candy' }), label: 'Wings', kinds: [{ shelf: [tiles('wings')], dock: [swatches('wingColor', 'Colour')] }] },
+    { id: 'wings', icon: art('24 178 352 280', ['wings'], { wings: 'butterfly', wingColor: 'candy' }), label: 'Wings', kinds: [
+      { shelf: [tiles('wings')], dock: [swatches('wingColor', 'Colour'), patterns('wingPattern', 'wingColor', 'Pattern')] }] },
+    { id: 'pets', icon: art('258 548 122 144', ['pet'], { pet: 'kitten' }), label: 'Pets', kinds: [{ shelf: [tiles('pet')], dock: [swatches('petColor', 'Colour')] }] },
     { id: 'places', icon: { view: '-200 -40 800 760', draw: uid => DU.renderScene({ scene: 'garden' }, uid) }, label: 'Places', kinds: [{ shelf: [tiles('scene')] }] },
     { id: 'photos', icon: line('<path d="M4.5 7.5h3L9 5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13" r="3.6"/>'), label: 'Photos', kinds: [{ shelf: [{ type: 'photos' }] }] },
   ];
   const BIN = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5V16M13.8 10.5V16"/></svg>';
   // Items you can take off again by tapping them twice.
-  const OPTIONAL = new Set(['hat', 'glasses', 'necklace', 'bracelet', 'earrings', 'carry', 'wings']);
+  const OPTIONAL = new Set(['hat', 'glasses', 'necklace', 'bracelet', 'earrings', 'carry', 'wings', 'pet']);
+  const SEND = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.5M7.5 8 12 3.5 16.5 8M7 11.5H5v9h14v-9h-2"/></svg>';
   let tab = 'hair', live = [];
   const kindOpen = {};  // which chip each drawer was left on
 
@@ -195,11 +198,12 @@
 
   function buildTiles(sec) {
     const view = sec.view || DU.VIEWS[sec.key];
-    const hide = sec.key === 'shoes' ? ['lower', 'upper'] : [];  // or a long gown would cover every pair
+    const hide = { shoes: ['lower', 'upper'], pet: ['shadow'] }[sec.key] || [];  // or a long gown would cover every pair
     const items = DU.LISTS[sec.key].filter(item => !sec.ids || sec.ids.includes(item.id));
     const grid = document.createElement('div'); grid.className = 'tiles' + (items.length > 3 && items.length < 9 ? ' few' : '');
     for (const item of items) {
-      const b = button('tile', item.name), pic = svg(view), word = document.createElement('span');
+      const alone = sec.key === 'pet' && item.id === 'none';  // no pet: just her own two feet
+      const b = button('tile', item.name), pic = svg(alone ? '133 532 134 154' : view), word = document.createElement('span');
       word.textContent = item.name; b.append(pic, word);
       b.addEventListener('click', () => {
         const off = OPTIONAL.has(sec.key) && item.id !== 'none' && DU.isWorn(look, sec.key, item.id);
@@ -295,11 +299,56 @@
         }
         photos.splice(i, 1); write(KEYS.photos, photos); say('Photo deleted.'); openTab();
       });
-      cell.append(b, del); grid.append(cell);
+      const send = button('send', 'Send or save photo ' + (ri + 1)), row = document.createElement('div');
+      send.innerHTML = SEND; row.className = 'photo-row';
+      send.addEventListener('click', () => makePicture(ph.look, send));
+      row.append(send, del); cell.append(b, row); grid.append(cell);
     });
     wrap.append(grid);
     return wrap;
   }
+
+  /* ---------- a real picture to keep or send ---------- */
+  const box = $('pictureBox'), sendBtn = $('pictureSend');
+  let made = null;  // the picture in the box: { file, url }
+  async function makePicture(photo, from) {
+    if (from.disabled) return;
+    from.disabled = true; say('Making your picture…');
+    try {
+      const { canvas, blob } = await window.DressUpPicture.make(photo);
+      closePicture();
+      const show = blob ? new Image() : canvas;
+      made = blob && { file: new File([blob], 'dress-up-photo.png', { type: 'image/png' }), url: URL.createObjectURL(blob) };
+      if (blob) { show.src = made.url; show.alt = 'Your dress-up photo'; }
+      $('pictureShow').replaceChildren(show);
+      sendBtn.hidden = !blob; sendBtn.textContent = canSend() ? 'Send or save' : 'Save picture';
+      $('pictureNote').textContent = blob ? 'Ask a grown-up to help you send it.' : 'To save it, a grown-up can open the game from its web page.';
+      if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+      say('Your picture is ready!'); chime([783.99, 1046.5]);
+    } catch (e) { say('That picture didn’t work. Try again.'); }
+    from.disabled = false;
+  }
+  // A tablet or phone has a share sheet, which can also save to its photos. A computer just saves the file.
+  function canSend() {
+    try { return navigator.maxTouchPoints > 0 && !!navigator.canShare && navigator.canShare({ files: [made.file] }); } catch (e) { return false; }
+  }
+  function savePicture() {
+    const a = document.createElement('a');
+    a.href = made.url; a.download = made.file.name;
+    document.body.append(a); a.click(); a.remove();
+    say('Picture saved!');
+  }
+  function closePicture() {
+    if (box.open) { if (box.close) box.close(); else box.removeAttribute('open'); }
+    if (made) URL.revokeObjectURL(made.url);
+    made = null; $('pictureShow').textContent = '';
+  }
+  sendBtn.addEventListener('click', () => {
+    if (!canSend()) { savePicture(); return; }
+    navigator.share({ files: [made.file] }).catch(e => { if (e.name !== 'AbortError' && made) savePicture(); });
+  });
+  $('pictureDone').addEventListener('click', closePicture);
+  box.addEventListener('cancel', e => { e.preventDefault(); closePicture(); });
   function takePhoto() {
     if (photos.length >= DU.MAX_PHOTOS) { say('The album is full. Delete a photo to make room.'); return; }
     photos.push({ look: DU.normalise(look), at: Date.now() });
