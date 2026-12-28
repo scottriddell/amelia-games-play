@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-18';
+const VERSION = 'amelias-hub-19';
 const FILES = [
   './',
   'index.html',
@@ -23,7 +23,10 @@ const FILES = [
   'pop-up-book/scene.js',
   'pop-up-book/sound.js',
   'pop-up-book/assets/babydragon.webp',
+  'pop-up-book/assets/back-clouds.webp',
+  'pop-up-book/assets/back-coral.webp',
   'pop-up-book/assets/back-forest.webp',
+  'pop-up-book/assets/back-garden.webp',
   'pop-up-book/assets/back-hills.webp',
   'pop-up-book/assets/back-night.webp',
   'pop-up-book/assets/back-sea.webp',
@@ -33,6 +36,7 @@ const FILES = [
   'pop-up-book/assets/bear.webp',
   'pop-up-book/assets/bunny.webp',
   'pop-up-book/assets/bunnydragon.webp',
+  'pop-up-book/assets/butterfly.webp',
   'pop-up-book/assets/butterflycorn.webp',
   'pop-up-book/assets/castle.webp',
   'pop-up-book/assets/chest.webp',
@@ -66,6 +70,7 @@ const FILES = [
   'pop-up-book/assets/teddy.webp',
   'pop-up-book/assets/train.webp',
   'pop-up-book/assets/tree.webp',
+  'pop-up-book/assets/treehouse.webp',
   'pop-up-book/assets/unicorn.webp',
   'pop-up-book/assets/whale.webp',
   'pop-up-book/assets/wizard.webp',

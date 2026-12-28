@@ -39,6 +39,7 @@
     { id: 'cottage', name: 'Cottage', group: 'places', h: 290 },
     { id: 'mushroom', name: 'Mushroom house', group: 'places', h: 255 },
     { id: 'tree', name: 'Tree', group: 'places', h: 330 },
+    { id: 'treehouse', name: 'Treehouse', group: 'places', h: 350 },
     { id: 'pine', name: 'Snowy tree', group: 'places', h: 310 },
     { id: 'housepink', name: 'Pink house', group: 'places', h: 280 },
     { id: 'housemint', name: 'Green house', group: 'places', h: 280 },
@@ -54,6 +55,7 @@
     { id: 'teddy', name: 'Teddy', group: 'things', h: 160 },
     { id: 'ball', name: 'Ball', group: 'things', h: 110 },
     { id: 'drum', name: 'Drum', group: 'things', h: 130 },
+    { id: 'butterfly', name: 'Butterfly', group: 'things', h: 170 },
   ];
   const GROUPS = [
     { id: 'friends', name: 'Animals', pic: 'bunny' },
@@ -68,6 +70,9 @@
     { id: 'sea', name: 'Seaside', back: 'back-sea', ground: ['#A9C6C6', '#7FA6B4', '#F4E6C2'], bits: 'ripples' },
     { id: 'snow', name: 'Snow', back: 'back-snow', ground: ['#F1EDF2', '#D3D3E6', '#FFFFFF'], bits: 'snow' },
     { id: 'night', name: 'Night', back: 'back-night', ground: ['#7A7A9E', '#565A85', '#9D93B8'], bits: 'stars' },
+    { id: 'clouds', name: 'Clouds', back: 'back-clouds', ground: ['#F3E4EC', '#E3C3D4', '#FFF7E8'], bits: 'stars' },
+    { id: 'garden', name: 'Garden', back: 'back-garden', ground: ['#D4DF9F', '#9FB874', '#F8EDC4'], bits: 'flowers' },
+    { id: 'coral', name: 'Coral', back: 'back-coral', ground: ['#9AD0CE', '#6CA6B2', '#F0E3BC'], bits: 'ripples' },
     { id: 'plain', name: 'Paper', back: null, ground: ['#FBF4E4', '#F2E6CC', '#FFFBF0'], bits: 'none' },
   ];
   // How tall a scene's strip stands across the 1120-wide page.
