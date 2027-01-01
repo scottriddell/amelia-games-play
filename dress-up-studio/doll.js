@@ -238,6 +238,7 @@
     ['ponytail', 'Ponytail'], ['buns', 'Space buns'], ['plaits', 'Plaits'], ['curly', 'Curly'],
     ['side-plait', 'Side plait'], ['mermaid', 'Mermaid'], ['ringlets', 'Ringlets'], ['half-up', 'Half up'],
     ['ballet-bun', 'Ballet bun'], ['puffs', 'Puffs'], ['beads', 'Beads'], ['short', 'Short'], ['crop', 'Crop'],
+    ['pixie', 'Pixie'], ['spiky', 'Spiky'], ['fluffy', 'Fluffy curls'], ['slick', 'Side part'],
   ]);
   // The newer styles are lists of shapes: behind her head, then in front of her shoulders. Lines are the strands
   // drawn when there is no painting. Ties and beads use their own colour and always go on top.
@@ -299,6 +300,24 @@
     short: {
       back: ['M200 51 C134 51 105 98 110 150 C110 170 106 184 96 194 C107 198 117 195 124 189 C122 201 117 210 109 217 C124 220 138 213 145 201 L255 201 C262 213 276 220 291 217 C283 210 278 201 276 189 C283 195 293 198 304 194 C294 184 290 170 290 150 C295 98 266 51 200 51 Z'],
       locks: pair(LOCK.wisp),
+    },
+    pixie: {
+      back: ['M200 44 C132 44 102 90 110 144 C108 158 114 172 126 178 C130 166 134 156 138 152 L262 152 C266 156 270 166 274 178 C286 172 292 158 290 144 C298 90 268 44 200 44 Z'],
+      locks: pair('M114 114 C106 132 108 152 124 168 C126 152 132 136 138 116 Z'),
+    },
+    spiky: {
+      // Playful angled boyish tufts mostly on the top and crown, tapering neatly above the ears.
+      back: ['M120 156 L112 132 L117 118 L108 98 L124 88 L120 62 L144 62 L148 36 L172 50 L188 26 L206 46 L226 24 L236 48 L260 36 L262 60 L284 64 L276 88 L292 98 L283 118 L288 132 L280 156 L266 156 L134 156 Z'],
+      locks: pair('M118 122 C114 136 118 148 126 158 C132 146 136 134 138 118 Z'),
+    },
+    fluffy: {
+      back: [CAP_UP, ...[[200, 52, 26], [164, 58, 25], [236, 58, 25], [132, 82, 24], [268, 82, 24], [116, 114, 22], [284, 114, 22], [116, 146, 19], [284, 146, 19]].map(([x, y, r]) => circ(x, y, r))],
+      locks: [...pair('M121 124 C118 136 121 148 128 156 C133 146 136 134 139 118 Z')],
+    },
+    slick: {
+      // Sculpted taller swept quiff on top with neat tapered sides high above the ears.
+      back: ['M126 152 C118 124 116 90 128 64 C144 36 176 26 210 26 C244 26 264 42 272 60 C282 78 286 118 274 152 L262 152 C264 134 260 116 254 108 C230 122 170 122 146 108 C140 116 136 134 138 152 Z'],
+      locks: pair('M120 120 C118 132 120 142 126 150 C131 140 135 128 137 114 Z'),
     },
   };
 
@@ -546,6 +565,47 @@
   const cuffs = (k, t0, t1, w) => union(pair(tube(t0, t1, w, w)), k.dark);
   const PUFF = ell(154, 290, 20, 17);
 
+  const TOP_DESIGNS = list([
+    ['none', 'Plain'], ['heart', 'Heart'], ['star', 'Star'], ['rainbow', 'Rainbow'],
+    ['butterfly', 'Butterfly'], ['flower', 'Flower'], ['rocket', 'Rocket'], ['dino', 'Dino'],
+    ['crown', 'Crown'], ['bolt', 'Lightning'], ['cat', 'Kitty'], ['moon', 'Moon'], ['soccer', 'Football'],
+  ]);
+  const DESIGNABLE_TOPS = new Set(['plain-tee', 'tee', 'tank', 'hoodie', 'jumper']);
+  // Crisp storybook graphic badge printed on the front of casual tops (sits above painted fabric folds).
+  function drawTopDesign(id, base) {
+    const light = lum(base) > 0.72, edge = light ? '#4E3B59' : '#FFFFFF';
+    const cy = 328;
+    switch (id) {
+      case 'heart': return P(heart(200, cy, 18), '#FF6F9F', { stroke: '#A8325C', w: 2.2 }) + E(192, cy - 5, 3.6, 2.2, '#FFFFFF', { op: 0.7, t: `rotate(-30 192 ${cy - 5})` });
+      case 'star': return P(star(200, cy, 20, 9.5, 5), '#FFD64D', { stroke: '#B07B18', w: 2.2 }) + C(195, cy - 5, 2.6, '#FFFFFF', { op: 0.75 });
+      case 'rainbow': return [[20, '#FF758F'], [15.5, '#FFB347'], [11, '#FFE156'], [6.5, '#6CD49B'], [2.5, '#6EC1F6']]
+        .map(([r, c]) => L(`M${200 - r} ${cy + 9} A${r} ${r} 0 0 1 ${200 + r} ${cy + 9}`, c, 4.4)).join('') +
+        C(180, cy + 10, 6.5, '#FFFFFF', { stroke: '#B9B0C7', w: 1.4 }) + C(220, cy + 10, 6.5, '#FFFFFF', { stroke: '#B9B0C7', w: 1.4 });
+      case 'butterfly': return P('M200 326 C188 308 172 310 176 324 C178 331 190 332 200 329 C190 334 180 342 186 347 C192 351 198 340 200 331 C202 340 208 351 214 347 C220 342 210 334 200 329 C210 332 222 331 224 324 C228 310 212 308 200 326 Z', '#C09BFF', { stroke: '#6B46B5', w: 2 }) +
+        C(185, 321, 3.2, '#FFAED3') + C(215, 321, 3.2, '#FFAED3') + L('M200 318 L200 341', '#4E3175', 2.8);
+      case 'flower': return [0, 1, 2, 3, 4].map(i => C(r1(200 + Math.sin(i * 1.2566) * 11), r1(cy - Math.cos(i * 1.2566) * 11), 8.2, '#FF8FBE', { stroke: '#B94676', w: 1.8 })).join('') +
+        C(200, cy, 7.2, '#FFD64D', { stroke: '#B07B18', w: 1.6 });
+      case 'rocket': return P('M200 303 C190 314 189 330 191 340 L209 340 C211 330 210 314 200 303 Z', '#FFFFFF', { stroke: '#4E5A78', w: 2 }) +
+        P('M191 330 L181 342 L191 340 Z M209 330 L219 342 L209 340 Z', '#F25C69', { stroke: '#9E2E3B', w: 1.6 }) +
+        P('M196 341 L200 353 L204 341 Z', '#FFB84D', { stroke: '#C96F1C', w: 1.4 }) +
+        C(200, 322, 5, '#72C8F2', { stroke: '#4E5A78', w: 1.6 });
+      case 'dino': return P('M186 344 C182 328 188 310 202 310 C216 310 220 322 214 330 L220 336 L208 338 L206 344 Z', '#62C370', { stroke: '#2F7D3E', w: 2 }) +
+        P('M186 318 L180 320 L185 326 L179 330 L186 334', '#4EA85B', { stroke: '#2F7D3E', w: 1.6 }) +
+        C(206, 319, 2.5, '#2A1B33') + L('M207 328 Q212 330 215 326', '#2F7D3E', 1.6);
+      case 'crown': return P('M182 339 L179 317 L191 329 L200 311 L209 329 L221 317 L218 339 Z', '#FFD24C', { stroke: '#A87416', w: 2 }) +
+        C(191, 333, 2.5, '#EC5F9E') + C(200, 333, 3, '#5EB3F2') + C(209, 333, 2.5, '#EC5F9E');
+      case 'bolt': return P('M204 304 L185 330 L199 330 L193 351 L216 323 L201 323 Z', '#FFE14D', { stroke: '#B87B0E', w: 2 });
+      case 'cat': return P('M184 323 L184 309 L194 316 Q200 315 206 316 L216 309 L216 323 C220 335 212 344 200 344 C188 344 180 335 184 323 Z', '#FFFFFF', { stroke: '#6E5A7A', w: 2 }) +
+        C(193, 327, 2.4, '#2A1B33') + C(207, 327, 2.4, '#2A1B33') + E(200, 332, 2.6, 1.8, '#FF8FAB') +
+        L('M194 335 Q200 339 206 335 M188 331 L179 329 M188 335 L179 337 M212 331 L221 329 M212 335 L221 337', '#6E5A7A', 1.4);
+      case 'moon': return P('M205 307 C185 308 180 334 198 345 C209 348 218 341 220 332 C204 338 193 324 205 307 Z', '#FFE680', { stroke: '#B88920', w: 2 }) +
+        F(sparkle(212, 315, 5.5), edge, 0.95) + F(sparkle(221, 325, 3.6), edge, 0.9);
+      case 'soccer': return C(200, cy, 17, '#FFFFFF', { stroke: '#3A3242', w: 2.2 }) +
+        P('M200 319 L208 325 L205 335 L195 335 L192 325 Z', '#3A3242', { w: 1 }) +
+        L('M200 319 L200 311 M208 325 L216 322 M205 335 L211 342 M195 335 L189 342 M192 325 L184 322', '#3A3242', 1.6);
+      default: return '';
+    }
+  }
   const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper'], ['royal', 'Royal coat'],
     ['plain-tee', 'Plain T-shirt'], ['shirt', 'Button shirt'], ['king-robe', 'King robe'], ['king-jacket', 'King tunic']]);
   // Tiny dark ermine spots for royal fur collars, hems, and the king crown.
@@ -648,11 +708,11 @@
       m += P('M157 402 C174 408 226 408 243 402 L244 418 C226 424 174 424 156 418 Z', k.dark);
       for (let x = 166; x <= 234; x += 8) m += fold(`M${x} 408 L${x} 420`, shade(k.c, 0.3), 1.4, 0.5);
       m += L('M184 260 C190 272 210 272 216 260', k.dark, 6);
-      m += P(heart(200, 326, 16), lum(k.c) > 0.8 ? '#F27BA6' : '#FFFFFF', { w: 2.4 });
+      if (!ctx.s.topDesign || ctx.s.topDesign === 'none') m += P(heart(200, 326, 16), lum(k.c) > 0.8 ? '#F27BA6' : '#FFFFFF', { w: 2.4 });
     } else {
       m += union([TEE].concat(sleeves(0.3, 32, 29)), k.c, { over: k.over });
       m += L('M184 260 C190 272 210 272 216 260', k.dark, 4);
-      m += P(star(200, 330, 14, 6, 5), lum(k.c) > 0.8 ? '#F7D54E' : '#FFFFFF', { w: 2 });
+      if (!ctx.s.topDesign || ctx.s.topDesign === 'none') m += P(star(200, 330, 14, 6, 5), lum(k.c) > 0.8 ? '#F7D54E' : '#FFFFFF', { w: 2 });
     }
     return m;
   }
@@ -670,11 +730,29 @@
   const tier = (top, hemY, w, n) => `M${200 - top} 366 L${200 + top} 366 C${200 + top + 10} ${366 + (hemY - 366) * 0.4} ${200 + w - 6} ${hemY - 16} ${200 + w} ${hemY}` + scallop(200 + w, 200 - w, hemY, n, 14) + ` C${200 - w + 6} ${hemY - 16} ${200 - top - 10} ${366 + (hemY - 366) * 0.4} ${200 - top} 366 Z`;
   const WAIST = 'M165 362 L235 362 L236 378 L164 378 Z';
   const BOTTOMS = list([['skirt', 'Skirt'], ['pleats', 'Pleated'], ['tutu', 'Tutu'], ['shorts', 'Shorts'], ['jeans', 'Trousers'], ['leggings', 'Leggings'],
-    ['picnic-skirt', 'Picnic skirt'], ['royal-pants', 'Royal trousers']]);
+    ['picnic-skirt', 'Picnic skirt'], ['royal-pants', 'Royal trousers'],
+    ['cargo-shorts', 'Cargo shorts'], ['joggers', 'Joggers'], ['chinos', 'Smart trousers'], ['cargo-pants', 'Cargo trousers']]);
   function drawBottom(ctx, id, k) {
     const fold = foldLines('bottom-' + id);
     let m = '';
-    if (id === 'royal-pants') {
+    if (id === 'cargo-shorts') {
+      m += cloth('M166 366 L234 366 C239 396 244 434 246 474 L206 478 C204 452 202 434 200 422 C198 434 196 452 194 478 L154 474 C156 434 161 396 166 366 Z', k);
+      m += both(P('M156 416 L174 416 L174 452 L155 452 Z', k.c, { stroke: k.dark, w: 2 }) + P('M155 416 L175 416 L175 426 L155 426 Z', k.dark, { w: 1.6 }) + C(165, 422, 1.8, k.light));
+      m += both(L('M156 466 L194 470', k.dark, 2.2, 0.8)) + P(WAIST, k.dark) + C(200, 370, 2.8, '#E9BE4C', { stroke: LINE, w: 1.2 }) + fold('M200 378 L200 414', k.dark, 2, 0.7);
+    } else if (id === 'joggers') {
+      m += cloth('M165 366 L235 366 C241 392 243 422 241 456 C239 500 235 552 231 628 L208 628 C205 554 202 496 200 448 C198 496 195 554 192 628 L169 628 C165 552 161 500 159 456 C157 422 159 392 165 366 Z', k);
+      m += both(P('M168 624 L193 624 L192 644 L169 644 Z', k.dark, { w: 2 }) + L('M171 384 C174 398 182 402 186 384', k.dark, 1.8, 0.65));
+      m += P(WAIST, k.dark) + L('M196 372 Q192 388 190 400 M204 372 Q208 388 210 400', '#FFFFFF', 2.4) + C(190, 401, 2, '#FFFFFF') + C(210, 401, 2, '#FFFFFF');
+    } else if (id === 'chinos') {
+      m += cloth('M166 366 L234 366 C238 386 241 396 241 410 C242 452 236 496 233 530 C231 570 229 606 229 642 L205 642 C204 606 203 570 202 530 C202 500 201 470 200 446 C199 470 198 500 198 530 C197 570 196 606 195 642 L171 642 C171 606 169 570 167 530 C164 496 158 452 159 410 C159 396 162 386 166 366 Z', k);
+      m += P(WAIST, k.dark) + C(200, 370, 2.8, shade(k.c, 0.35), { stroke: LINE, w: 1.2 }) + L('M200 378 L200 420', k.dark, 1.8, 0.7);
+      m += both(L('M170 380 L178 408', k.dark, 1.8, 0.65) + P('M170 628 L196 628 L196 643 L170 643 Z', k.light, { stroke: k.dark, w: 1.8 }));
+    } else if (id === 'cargo-pants') {
+      m += cloth('M166 366 L234 366 C239 390 242 404 242 420 C242 464 237 506 234 540 C232 574 230 608 230 644 L204 644 C203 608 202 570 202 530 C202 500 201 470 200 446 C199 470 198 500 198 530 C198 570 197 608 196 644 L170 644 C170 608 168 574 166 540 C163 506 158 464 158 420 C158 404 161 390 166 366 Z', k);
+      m += both(P('M160 462 L177 462 L177 504 L161 504 Z', k.c, { stroke: k.dark, w: 2 }) + P('M159 462 L178 462 L178 473 L159 473 Z', k.dark, { w: 1.6 }) + C(168.5, 469, 1.8, k.light));
+      m += both(L('M167 536 L195 536', k.dark, 1.8, 0.55) + L('M170 632 L196 632', k.dark, 2, 0.65));
+      m += P(WAIST, k.dark) + C(200, 370, 2.8, '#E9BE4C', { stroke: LINE, w: 1.2 }) + L('M200 378 L200 420', k.dark, 2, 0.75);
+    } else if (id === 'royal-pants') {
       m += cloth('M166 366 L234 366 C238 386 241 396 241 410 C242 452 236 496 233 530 C231 570 229 606 229 642 L205 642 C204 606 203 570 202 530 C202 500 201 470 200 446 C199 470 198 500 198 530 C197 570 196 606 195 642 L171 642 C171 606 169 570 167 530 C164 496 158 452 159 410 C159 396 162 386 166 366 Z', k);
       // Gold braid stripes down each outer leg seam.
       const stripe = 'M169 380 C165 426 166 480 170 530 C172 570 174 606 174 640';
@@ -1356,6 +1434,9 @@
       [[104, 30, 13], [300, 26, 15], [40, 66, 10], [366, 64, 10],[-250, 60, 13], [650, 50, 13]].map(([x, y, s]) => flake(x, y, s, '#FFFFFF', 2.4)).join('') +
       [[62, 640], [338, 646], [120, 712], [292, 716], [-140, 670], [540, 676]].map(([x, y], i) => F(sparkle(x, y, 7 + i % 2 * 3), '#FFFFFF', 0.95)).join('');
   }
+  // Hand-painted widescreen backdrops (1280 x 768, exact 5:3 ratio so picture.js draws them identically).
+  const paintedScene = (id, sky, floor) => () =>
+    BIG(sky) + FLOOR(floor, 588) + `<image href="scenes/${id}.jpg" x="-420" y="-40" width="1240" height="744" onerror="this.remove()"/>`;
   const SCENES = [
     { id: 'studio', name: 'Studio', draw: u => `<defs>${SKY(u + '-sky', '#FCE4F0', '#F1ECFF')}<radialGradient id="${u}-glow"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>` +
       BIG(`url(#${u}-sky)`) + C(200, 330, 320, `url(#${u}-glow)`) + FLOOR('#F3DCEA') + E(200, 678, 200, 34, '#FFFFFF', { op: 0.6 }) +
@@ -1412,6 +1493,11 @@
     { id: 'rainbow-runway', name: 'Rainbow Runway', draw: rainbowScene },
     { id: 'moonlight-ball', name: 'Moonlight Ball', draw: moonlightScene },
     { id: 'ice-palace', name: 'Ice palace', draw: icePalaceScene },
+    { id: 'space', name: 'Outer space', draw: paintedScene('space', '#1E214F', '#6B6B8A') },
+    { id: 'underwater', name: 'Under the sea', draw: paintedScene('underwater', '#62CBE2', '#F0DCB2') },
+    { id: 'forest', name: 'Fairy forest', draw: paintedScene('forest', '#BFE4B0', '#87B575') },
+    { id: 'pirate-deck', name: 'Pirate ship', draw: paintedScene('pirate-deck', '#8AD2F5', '#C29164') },
+    { id: 'snow-village', name: 'Snowy village', draw: paintedScene('snow-village', '#BBD8F2', '#F0F6FC') },
   ];
 
   const INVITATIONS = ['teddy-picnic', 'rainbow-runway', 'moonlight-ball'];
@@ -1436,18 +1522,12 @@
   };
   ROYAL['ice-prince'] = { ...ROYAL.prince, fringe: 'bangs', cheeks: 'snowflakes', topColor: 'white', topPattern: 'snowflakes',
     bottomColor: 'blue', shoes: 'ice-boots', hat: 'ice-tiara', hatColor: 'sky' };
-  ROYAL['ice-princess'] = { ...ROYAL.princess, hair: 'side-plait', fringe: 'side', eyes: 'snow', dress: 'ice',
-    shoes: 'ice-boots', hat: 'ice-band', hatColor: 'sky' };
-  ROYAL.king = { ...ROYAL.prince, top: 'king-robe', topColor: 'red', bottom: 'royal-pants', bottomColor: 'black',
-    shoes: 'boots', shoeColor: 'black', hat: 'king-crown', hatColor: 'red' };
-  ROYAL['ice-king'] = { ...ROYAL['ice-prince'], hair: 'short', top: 'king-robe', topColor: 'blue', topPattern: 'snowflakes',
-    bottom: 'royal-pants', bottomColor: 'white', hat: 'king-crown', hatColor: 'sky' };
   const LISTS = {
-    royal: list([['princess', 'Princess'], ['prince', 'Prince'], ['ice-princess', 'Ice princess'], ['ice-prince', 'Ice prince'], ['king', 'King'], ['ice-king', 'Ice king']]),
+    royal: list([['princess', 'Princess'], ['prince', 'Prince']]),
     glassesColor: FABRICS, necklaceColor: FABRICS, earringsColor: FABRICS, braceletColor: FABRICS, carryColor: FABRICS,
     skin: SKINS, eyes: EYES, eyeColor: EYE_COLORS, mouth: MOUTHS, lips: LIPS, cheeks: CHEEKS,
     hair: HAIRS, fringe: FRINGES, hairColor: HAIR_COLORS,
-    top: TOPS, topColor: FABRICS, topPattern: PATTERNS,
+    top: TOPS, topColor: FABRICS, topPattern: PATTERNS, topDesign: TOP_DESIGNS,
     bottom: BOTTOMS, bottomColor: FABRICS, bottomPattern: PATTERNS,
     dress: DRESSES, dressColor: FABRICS, dressPattern: PATTERNS,
     shoes: SHOES, shoeColor: FABRICS, hat: HATS, hatColor: FABRICS,
@@ -1459,7 +1539,7 @@
     glassesColor: 'rose', necklaceColor: 'rose', earringsColor: 'rose', braceletColor: 'rose', carryColor: 'rose',
     v: 1, skin: 'peach', eyes: 'sparkle', eyeColor: 'brown', mouth: 'smile', lips: 'natural', cheeks: 'blush',
     hair: 'long', fringe: 'bangs', hairColor: 'brown',
-    top: 'blouse', topColor: 'pink', topPattern: 'plain', bottom: 'tutu', bottomColor: 'lilac', bottomPattern: 'plain',
+    top: 'blouse', topColor: 'pink', topPattern: 'plain', topDesign: 'none', bottom: 'tutu', bottomColor: 'lilac', bottomPattern: 'plain',
     dress: 'princess', dressColor: 'sky', dressPattern: 'plain', outfit: 'separates',
     shoes: 'maryjanes', shoeColor: 'rose', hat: 'none', hatColor: 'pink',
     glasses: 'none', necklace: 'none', bracelet: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac', wingPattern: 'plain',
@@ -1470,13 +1550,13 @@
     royal: '22 -16 356 450',
     eyes: '136 128 128 80', mouth: '170 184 60 44', cheeks: '128 140 144 90',
     hair: '56 -4 288 400', fringe: '106 44 188 150',
-    top: '96 236 208 200', bottom: '96 352 208 320', dress: '46 236 308 436',
+    top: '96 236 208 200', topDesign: '126 250 148 160', bottom: '96 352 208 320', dress: '46 236 308 436',
     shoes: '146 550 108 128', hat: '64 -34 272 232',
     glasses: '114 128 172 88', necklace: '146 226 108 92', bracelet: '239 403 49 49', earrings: '100 136 200 96',
     carry: '20 210 360 350', wings: '0 130 400 380', pet: '252 540 134 154', scene: '-200 -40 800 800',
   };
   const isDressKey = k => k === 'dress' || k === 'dressColor' || k === 'dressPattern';
-  const isSeparatesKey = k => /^(top|bottom)(Color|Pattern)?$/.test(k);
+  const isSeparatesKey = k => /^(top|bottom)(Color|Pattern|Design)?$/.test(k);
 
   function defaultLook() { return { ...DEFAULT, extraPets: DEFAULT.extraPets.map(p => ({ ...p })) }; }
   function valid(key, val) { return !!LISTS[key] && typeof val === 'string' && LISTS[key].some(x => x.id === val); }
@@ -1484,6 +1564,9 @@
     const d = defaultLook();
     if (!raw || typeof raw !== 'object') return d;
     for (const key of Object.keys(LISTS)) if (valid(key, raw[key])) d[key] = raw[key];
+    // Map retired royal presets safely so old saves keep their character vibe.
+    if (raw.royal === 'ice-prince' || raw.royal === 'king' || raw.royal === 'ice-king') d.royal = 'prince';
+    if (raw.royal === 'ice-princess') d.royal = 'princess';
     if (Array.isArray(raw.extraPets)) d.extraPets.forEach((place, i) => {
       const p = raw.extraPets[i];
       if (valid('pet', p?.pet)) place.pet = p.pet;
@@ -1499,6 +1582,7 @@
     if (!valid(key, val)) return next;
     next[key] = val;
     if (key === 'royal') Object.assign(next, ROYAL[val]);
+    if (key === 'topDesign' && val !== 'none' && !DESIGNABLE_TOPS.has(next.top)) next.top = 'plain-tee';
     if (isDressKey(key)) next.outfit = 'dress';
     else if (isSeparatesKey(key)) next.outfit = 'separates';
     return next;
@@ -1523,21 +1607,21 @@
     const maybe = (p, arr) => (rnd() < p ? pick(real(arr)) : 'none');
     const th = THEMES[Math.floor(rnd() * THEMES.length)];
     const pat = () => (rnd() < 0.6 ? 'plain' : pick(PATTERNS));
-    const royalGuy = /(?:prince|king)$/.test(base.royal);
-    const king = base.royal.endsWith('king');
+    const royalGuy = base.royal === 'prince';
     return normalise({
       royal: base.royal, skin: base.skin, eyes: pick(EYES), eyeColor: base.eyeColor, mouth: pick(MOUTHS), lips: pick(LIPS), cheeks: pick(CHEEKS),
-      hair: royalGuy ? (rnd() < 0.7 ? 'crop' : 'short') : pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
-      top: pick(TOPS), topColor: th[0], topPattern: pat(), bottom: pick(BOTTOMS), bottomColor: th[1], bottomPattern: rnd() < 0.8 ? 'plain' : pick(PATTERNS),
+      hair: royalGuy ? pick(HAIRS.filter(x => ['crop', 'short', 'pixie', 'spiky', 'fluffy', 'slick'].includes(x.id))) : pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
+      top: pick(TOPS), topColor: th[0], topPattern: pat(), topDesign: rnd() < 0.5 ? 'none' : pick(TOP_DESIGNS),
+      bottom: pick(BOTTOMS), bottomColor: th[1], bottomPattern: rnd() < 0.8 ? 'plain' : pick(PATTERNS),
       dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: !royalGuy && rnd() < 0.45 ? 'dress' : 'separates',
       shoes: pick(real(SHOES)), shoeColor: th[2], hat: maybe(0.55, HATS), hatColor: th[2],
       glasses: maybe(0.25, GLASSES), necklace: maybe(0.4, NECKLACES), earrings: maybe(0.4, EARRINGS), carry: maybe(0.35, CARRY),
       bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], wingPattern: pat(), scene: pick(SCENES), bracelet: maybe(0.4, BRACELETS),
       pet: maybe(0.35, PETS), petColor: rnd() < 0.6 ? 'natural' : pick(PET_COLORS),
       ...(royalGuy ? {
-        top: pick(king ? TOPS.filter(x => ['king-robe', 'king-jacket', 'royal'].includes(x.id)) : TOPS.filter(x => ['royal', 'plain-tee', 'shirt', 'king-jacket'].includes(x.id))),
-        bottom: pick(BOTTOMS.filter(x => (king ? ['royal-pants', 'jeans'] : ['jeans', 'royal-pants', 'shorts']).includes(x.id))),
-        hat: ROYAL[base.royal].hat,
+        top: pick(TOPS.filter(x => ['royal', 'plain-tee', 'shirt', 'king-robe', 'king-jacket', 'hoodie'].includes(x.id))),
+        bottom: pick(BOTTOMS.filter(x => ['jeans', 'royal-pants', 'shorts', 'cargo-shorts', 'joggers', 'chinos', 'cargo-pants'].includes(x.id))),
+        hat: rnd() < 0.5 ? 'crown' : 'king-crown',
       } : {}),
     });
   }
@@ -1572,9 +1656,9 @@
     const paint = paintLayer(name);
     return paint ? svg.replaceAll(LINE, mix(k.c, LINE, 0.68)) + paint : svg;
   }
-  // Draw order, back to front. Each name is one layer that hand-made art can replace later.
+  // Draw order, back to front. Earrings go before frontHair so hair never looks clipped by floating earrings.
   const LAYERS = ['shadow', 'wings', 'backHair', 'legs', 'shoes', 'torso', 'lower', 'forearms', 'upper', 'hands',
-    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'bracelet', 'carry', 'pet'];
+    'necklace', 'head', 'face', 'earrings', 'frontHair', 'glasses', 'hat', 'bracelet', 'carry', 'pet'];
   // The doll alone (no scene), in the 400 x 720 frame. uid keeps gradient/pattern ids unique per <svg>.
   // opts.hide: layer names to leave out (the art template tool uses this for a bald, blank-faced doll).
   function renderDoll(look, uid, opts) {
@@ -1606,7 +1690,8 @@
         : garment('bottom-' + s.bottom, drawBottom(ctx, s.bottom, ctx.bottom), ctx.bottom)),
       forearms: () => forearms(ctx) + paintLayer('body-forearms'),
       upper: () => (dress ? garment(`dress-${s.dress}-top`, dressTop(ctx, s.dress, ctx.dress), ctx.dress)
-        : garment('top-' + s.top, drawTop(ctx, s.top, ctx.top), ctx.top)),
+        : garment('top-' + s.top, drawTop(ctx, s.top, ctx.top), ctx.top) +
+          (s.topDesign && s.topDesign !== 'none' && DESIGNABLE_TOPS.has(s.top) ? drawTopDesign(s.topDesign, ctx.top.c) : '')),
       hands: () => hands(ctx) + paintLayer('body-hands'),
       necklace: () => drawNecklace(ctx, s.necklace, ctx.necklace),
       head: () => head(ctx) + paintLayer('body-head'),

@@ -72,8 +72,6 @@
   const HEAD = ['head', 'face'];
   // Each drawer holds one or more kinds of thing. shelf: what scrolls. dock: colours that stay in reach below it.
   const TABS = [
-    { id: 'show', icon: line('<path d="M2.5 5.5h19v14h-19zM3 6l9 7.5L21 6"/><path d="M12 17.8c-1.9-1.7-3.9-3-3.9-5a2.1 2.1 0 0 1 3.9-1.1 2.1 2.1 0 0 1 3.9 1.1c0 2-2 3.3-3.9 5Z" fill="#EC5F9E" stroke="none"/>'), label: 'Show', kinds: [
-      { shelf: [tiles('scene', 'Pick an invitation', { ids: DU.INVITATIONS, view: '-30 24 460 670', invitations: true }), { type: 'picnic', label: 'Picnic outfit' }] }] },
     { id: 'me', icon: art('92 38 216 212', ['backHair', 'frontHair', ...HEAD], { hair: 'buns' }), label: 'Me', kinds: [
       { label: 'Doll', pic: art('100 -6 200 246', ['backHair', 'frontHair', ...HEAD, 'hat'], DU.apply({}, 'royal', 'prince')), shelf: [tiles('royal', 'Pick a look')] },
       { label: 'Eyes', pic: art('122 138 156 58', HEAD, { cheeks: 'none', eyeColor: 'blue' }), shelf: [tiles('eyes')], dock: [swatches('eyeColor', 'Eye colour')] },
@@ -87,7 +85,8 @@
         shelf: [tiles('hair', '', { ids: ['pigtails', 'ponytail', 'plaits', 'side-plait', 'half-up', 'ballet-bun', 'puffs', 'beads'], view: '36 0 328 440' })],
         dock: [swatches('bling', 'Hair ties and beads')] }] },
     { id: 'tops', icon: art('126 250 148 160', ['upper'], { top: 'blouse', topColor: 'pink' }), label: 'Tops', kinds: [
-      { shelf: [tiles('top')], dock: [swatches('topColor', 'Colour'), patterns('topPattern', 'topColor', 'Pattern')] }] },
+      { label: 'Style', pic: art('126 250 148 160', ['upper'], { top: 'plain-tee', topColor: 'sky' }), shelf: [tiles('top')], dock: [swatches('topColor', 'Colour'), patterns('topPattern', 'topColor', 'Pattern')] },
+      { label: 'Design', pic: art('126 250 148 160', ['upper'], { top: 'plain-tee', topColor: 'white', topDesign: 'rainbow' }), shelf: [tiles('topDesign', 'Shirt picture')], dock: [swatches('topColor', 'Colour')] }] },
     { id: 'bottoms', icon: art('126 366 148 270', ['lower'], { bottom: 'jeans', bottomColor: 'denim' }), label: 'Bottoms', kinds: [
       { shelf: [tiles('bottom')], dock: [swatches('bottomColor', 'Colour'), patterns('bottomPattern', 'bottomColor', 'Pattern')] }] },
     { id: 'dresses', icon: art('70 248 260 420', ['lower', 'upper'], { outfit: 'dress', dress: 'princess', dressColor: 'sky' }), label: 'Dresses', kinds: [
@@ -157,6 +156,7 @@
   function pickTab(id) {
     if (tab === id) return;
     tab = id; openTab(); chime([587.33]);
+    if (tab === 'pets') say('Tap + to add up to 4 pets!');
   }
 
   function openTab() {
@@ -190,7 +190,7 @@
         const empty = pet === 'none';
         b.setAttribute('aria-label', 'Pet ' + (i + 1) + (empty ? ', add a pet' : ', ' + nameOf('pet', pet)));
         const icon = empty ? line('<path d="M5 12h14M12 5v14"/>') : art(DU.VIEWS.pet, ['pet'], { pet, petColor });
-        b.replaceChildren(picture(icon, 'place-' + i), String(i + 1));
+        b.replaceChildren(picture(icon, 'place-' + i), empty ? `Add ${i + 1}` : `Pet ${i + 1}`);
       });
     });
     for (const [place, sections] of [[shelf, kinds[at].shelf], [dock, kinds[at].dock || []]]) {
@@ -200,7 +200,6 @@
         if (sec.type === 'tiles') place.append(buildTiles(sec));
         else if (sec.type === 'swatches') place.append(buildSwatches(sec));
         else if (sec.type === 'patterns') place.append(buildPatterns(sec));
-        else if (sec.type === 'picnic') place.append(buildPicnicSet());
         else place.append(buildPhotos());
       }
     }
@@ -225,7 +224,6 @@
       b.addEventListener('click', () => {
         const off = OPTIONAL.has(sec.key) && item.id !== 'none' && DU.isWorn(currentChoice(), sec.key, item.id);
         change(sec.key, off ? 'none' : item.id);
-        if (sec.invitations) say('Dress up, then tap Photo! 📷');
       });
       const uid = `t-${sec.key}-${item.id}`;
       live.push(() => {
@@ -238,25 +236,6 @@
       grid.append(b);
     }
     return grid;
-  }
-  function buildPicnicSet() {
-    const wrap = document.createElement('div');
-    const description = document.createElement('p');
-    description.className = 'picnic-description';
-    description.textContent = 'Gingham skirt, straw bag and daisy sandals.';
-    const wear = button('act picnic-wear', 'Wear picnic set');
-    wear.textContent = 'Wear picnic set';
-    wear.addEventListener('click', () => {
-      const outfit = DU.wearPicnicSet(look);
-      if (JSON.stringify(outfit) !== JSON.stringify(look)) {
-        remember();
-        look = outfit;
-        saved('Picnic set on!');
-        chime([659.25, 783.99]);
-      }
-    });
-    wrap.append(description, wear);
-    return wrap;
   }
   function buildSwatches(sec) {
     const row = swatchRow(sec);

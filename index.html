@@ -78,9 +78,106 @@ h1 {
   line-height: 1.4;
   color: var(--ink-soft);
 }
-/* Every game fits one iPad screen: 2 columns on a phone, 3 on a portrait iPad, 5 on a landscape iPad or
-   a computer. The newest game comes first (.card-new). Its width (2 of 2, 1 of 3, 2 of 5) is what makes
-   nine games fill every row, so check it again when a tenth arrives. */
+/* Home screen: Dress-Up Studio featured front and centre, with a folder button for the other 8 games. */
+.hub-featured {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.folder-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 180px;
+  padding: 20px 18px;
+  background: var(--card);
+  color: var(--ink);
+  border: 3px dashed #C7B6DE;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 #E4D7F2, 0 12px 24px rgba(44, 42, 74, 0.06);
+  cursor: pointer;
+  touch-action: manipulation;
+  font-family: var(--font-title);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+@media (hover: hover) {
+  .folder-btn:hover {
+    transform: translateY(-2px);
+    border-color: #9A7AC9;
+    box-shadow: 0 8px 0 #DCCBF0, 0 16px 28px rgba(44, 42, 74, 0.1);
+  }
+}
+.folder-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #E4D7F2;
+}
+.folder-btn:focus-visible, .folder-back:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 4px;
+}
+.folder-thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, 46px);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #F7F1FC;
+  border: 2px solid #E4D7F2;
+}
+.folder-thumbs img {
+  display: block;
+  width: 46px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.folder-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.folder-count {
+  font-family: var(--font-read);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.folder-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.folder-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  border: 3px solid #D6C9EA;
+  box-shadow: 0 4px 0 #E8DDF5;
+  font: 600 1.05rem var(--font-title);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.folder-back:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #E8DDF5;
+}
+.folder-heading {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--ink);
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -241,43 +338,36 @@ h1 {
   body {
     padding-top: calc(26px + env(safe-area-inset-top, 0px));
   }
+  .hub-featured {
+    grid-template-columns: minmax(0, 1.7fr) minmax(220px, 0.9fr);
+    align-items: stretch;
+  }
   .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 18px;
   }
-  .card-title, .card-new .card-title {
-    font-size: 1.2rem;
+  .card-title {
+    font-size: 1.15rem;
+  }
+  .card-new .card-title {
+    font-size: 1.7rem;
   }
   .card-new {
     grid-column: auto;
   }
 }
-/* Three across, nine games make three full rows, so the newest is a card like the others. */
-@media (min-width: 700px) and (max-width: 999px) {
-  .card-new .card-body {
-    justify-content: center;
-    padding: 9px 10px 11px;
-  }
-  .card-new .card-title {
-    text-align: center;
-  }
-  .card-new .card-desc, .card-new .card-pill {
-    display: none;
-  }
-}
 @media (min-width: 1000px) {
   .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
   }
   .card-new {
-    grid-column: span 2;
+    grid-column: auto;
     flex-direction: row;
   }
-  /* The wide card shares its row with small ones: the picture fills the height they set. */
   .card-new .card-banner {
     position: relative;
-    flex: 0 0 54%;
+    flex: 0 0 56%;
     aspect-ratio: auto;
     border-bottom: 0;
     border-right: 3px solid var(--accent-edge);
@@ -288,11 +378,19 @@ h1 {
   }
   .card-new .card-body {
     justify-content: center;
-    gap: 10px;
-    padding: 14px 18px;
+    gap: 12px;
+    padding: 18px 22px;
   }
   .card-new .card-title {
-    font-size: 1.5rem;
+    font-size: 1.9rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder-btn, .folder-back {
+    transition: none;
+  }
+  .folder-btn:hover, .folder-btn:active, .folder-back:active {
+    transform: none;
   }
 }
 </style>
@@ -301,94 +399,134 @@ h1 {
 <main class="hub">
   <header class="hero">
     <h1>Amelia’s Games</h1>
-    <p class="subtitle">Pick a game to play.</p>
+    <p id="hubSubtitle" class="subtitle">Pick a game to play.</p>
   </header>
-  <nav class="grid" aria-label="Games">
-    <a class="card card-popup card-new" href="pop-up-book/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-popup.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Amelia’s <span class="keep">Pop-Up</span> Book</h2>
-        <p class="card-desc">Make a pop-up story, then read it together.</p>
-        <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
-      </div>
-    </a>
 
-    <a class="card card-christmas" href="amelias-christmas/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-christmas.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Amelia’s Christmas</h2>
-      </div>
-    </a>
-
-    <a class="card card-bakery" href="magical-bakery/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-bakery.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Amelia’s Magical Bakery</h2>
-      </div>
-    </a>
-
-    <a class="card card-ruby" href="ruby-rainbow-rescue/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-ruby.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Ruby’s Rainbow Rescue</h2>
-      </div>
-    </a>
-
-    <a class="card card-salon" href="unicorn-hair-salon/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-salon.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Unicorn Hair Salon</h2>
-      </div>
-    </a>
-
-    <a class="card card-party" href="kitten-party/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-party.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Kathryn’s Kitten Party</h2>
-      </div>
-    </a>
-
-    <a class="card card-hatchery" href="magic-baby-hatchery/index.html">
-      <div class="card-banner">
-        <img src="assets/hub-hatchery.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Magic Baby Hatchery</h2>
-      </div>
-    </a>
-
-    <a class="card card-dance" href="dragon-dance/index.html">
-      <div class="card-banner">
-        <img src="dragon-dance/dragon.svg" alt="" width="420" height="300" decoding="async">
-      </div>
-      <div class="card-body">
-        <h2 class="card-title">Dragon Dance</h2>
-      </div>
-    </a>
-
-    <a class="card card-dressup" href="dress-up-studio/index.html">
+  <section id="homeView" class="hub-featured" aria-label="Featured game">
+    <a class="card card-dressup card-new" href="dress-up-studio/index.html">
       <div class="card-banner">
         <img src="assets/hub-dressup.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
       </div>
       <div class="card-body">
-        <h2 class="card-title">Dress-Up Studio</h2>
+        <h2 class="card-title"><span class="keep">Dress-Up</span> Studio</h2>
+        <p class="card-desc">Dress up, mix outfits, add pets and take photos.</p>
+        <span class="card-pill" aria-hidden="true">Play <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 10.5 8l-5 4.5"/></svg></span>
       </div>
     </a>
-  </nav>
+
+    <button id="moreGamesBtn" class="folder-btn" type="button" aria-expanded="false" aria-controls="moreGamesView">
+      <span class="folder-thumbs" aria-hidden="true">
+        <img src="assets/hub-popup.jpg" alt="" width="92" height="72">
+        <img src="assets/hub-bakery.jpg" alt="" width="92" height="72">
+        <img src="assets/hub-christmas.jpg" alt="" width="92" height="72">
+        <img src="assets/hub-hatchery.jpg" alt="" width="92" height="72">
+      </span>
+      <span class="folder-title">More games</span>
+      <span class="folder-count">8 games</span>
+    </button>
+  </section>
+
+  <section id="moreGamesView" hidden aria-label="More games folder">
+    <div class="folder-bar">
+      <button id="backHomeBtn" class="folder-back" type="button">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5 5.5 8l5 4.5"/></svg>
+        Back
+      </button>
+      <h2 class="folder-heading">More games</h2>
+    </div>
+    <nav class="grid" aria-label="More games">
+      <a class="card card-popup" href="pop-up-book/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-popup.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Amelia’s <span class="keep">Pop-Up</span> Book</h2>
+        </div>
+      </a>
+
+      <a class="card card-christmas" href="amelias-christmas/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-christmas.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Amelia’s Christmas</h2>
+        </div>
+      </a>
+
+      <a class="card card-bakery" href="magical-bakery/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-bakery.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Amelia’s Magical Bakery</h2>
+        </div>
+      </a>
+
+      <a class="card card-ruby" href="ruby-rainbow-rescue/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-ruby.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Ruby’s Rainbow Rescue</h2>
+        </div>
+      </a>
+
+      <a class="card card-salon" href="unicorn-hair-salon/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-salon.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Unicorn Hair Salon</h2>
+        </div>
+      </a>
+
+      <a class="card card-party" href="kitten-party/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-party.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Kathryn’s Kitten Party</h2>
+        </div>
+      </a>
+
+      <a class="card card-hatchery" href="magic-baby-hatchery/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-hatchery.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Magic Baby Hatchery</h2>
+        </div>
+      </a>
+
+      <a class="card card-dance" href="dragon-dance/index.html">
+        <div class="card-banner">
+          <img src="dragon-dance/dragon.svg" alt="" width="420" height="300" decoding="async">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Dragon Dance</h2>
+        </div>
+      </a>
+    </nav>
+  </section>
 </main>
 <script>
+const homeView = document.getElementById('homeView');
+const moreGamesView = document.getElementById('moreGamesView');
+const moreGamesBtn = document.getElementById('moreGamesBtn');
+const backHomeBtn = document.getElementById('backHomeBtn');
+const hubSubtitle = document.getElementById('hubSubtitle');
+function showFolder(open) {
+  homeView.hidden = open;
+  moreGamesView.hidden = !open;
+  moreGamesBtn.setAttribute('aria-expanded', String(open));
+  hubSubtitle.textContent = open ? 'Tap a game to play, or Back to return.' : 'Pick a game to play.';
+  (open ? backHomeBtn : moreGamesBtn).focus();
+}
+moreGamesBtn.addEventListener('click', () => showFolder(true));
+backHomeBtn.addEventListener('click', () => showFolder(false));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !moreGamesView.hidden) showFolder(false);
+});
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
