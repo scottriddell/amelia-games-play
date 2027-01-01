@@ -207,8 +207,6 @@
       ctx.defs.push(patternDef(uid + '-pw', s.wingPattern, wing.c, { rainbow: !!wing.grad, big: { stripes: 1.3, checks: 1.4, dots: 1.5 }[s.wingPattern] || 1.6 }));
       ctx.wing.over = `url(#${uid}-pw)`;
     }
-    const coat = byId(PET_COLORS, s.petColor);
-    ctx.pet = coat.id === 'natural' ? { c: PET_COATS[s.pet] || coat.c } : coat;
     return ctx;
   }
 
@@ -1042,13 +1040,35 @@
     return '';
   }
 
-  // The pet sits on the right, in front of any gown. Her colour is its coat; tummies, eyes and horns keep their own.
-  function drawPet(ctx, id, k) {
+  // Keep the original pet and colour as the first place, including on older photos.
+  const PET_SLOTS = 4;
+  function petAt(look, slot) {
+    return slot ? look.extraPets[slot - 1] : look;
+  }
+  function setPet(look, slot, key, value) {
+    const next = normalise(look);
+    if (Number.isInteger(slot) && slot >= 0 && slot < PET_SLOTS &&
+        (key === 'pet' || key === 'petColor') && valid(key, value)) petAt(next, slot)[key] = value;
+    return next;
+  }
+  function drawPets(ctx) {
+    const pets = [ctx.s, ...ctx.s.extraPets].filter(p => p.pet !== 'none');
+    const positions = [[], [320], [320, 80], [278, 80, 354], [278, 122, 354, 46]][pets.length];
+    return pets.map((p, i) => {
+      const x = positions[i], scale = pets.length <= 2 || x === 80 ? 1 : 0.59;
+      const pet = drawPet(ctx, p.pet, p.petColor, i);
+      return `<g transform="translate(${x} 683) scale(${scale}) translate(-320 -683)">${pet}</g>`;
+    }).join('');
+  }
+  function drawPet(ctx, id, colour, index) {
     if (id === 'none') return '';
+    const coat = byId(PET_COLORS, colour);
+    const k = coat.id === 'natural' ? { c: PET_COATS[id] || coat.c } : coat;
     let fill = k.c;
     if (k.grad) {
-      fill = `url(#${ctx.uid}-coat)`;
-      ctx.defs.push(`<linearGradient id="${ctx.uid}-coat" gradientUnits="userSpaceOnUse" x1="300" y1="552" x2="330" y2="686">` +
+      const gradient = ctx.uid + '-coat' + (index || '');
+      fill = `url(#${gradient})`;
+      ctx.defs.push(`<linearGradient id="${gradient}" gradientUnits="userSpaceOnUse" x1="300" y1="552" x2="330" y2="686">` +
         k.grad.map((c, i) => `<stop offset="${r1(i / (k.grad.length - 1))}" stop-color="${c}"/>`).join('') + '</linearGradient>');
     }
     const ground = E(320, 683, 44, 7, '#2A1B33', { op: 0.13 });
@@ -1247,7 +1267,7 @@
     dress: 'princess', dressColor: 'sky', dressPattern: 'plain', outfit: 'separates',
     shoes: 'maryjanes', shoeColor: 'rose', hat: 'none', hatColor: 'pink',
     glasses: 'none', necklace: 'none', bracelet: 'none', earrings: 'none', carry: 'none', bling: 'rose', wings: 'none', wingColor: 'lilac', wingPattern: 'plain',
-    pet: 'none', petColor: 'natural', scene: 'studio',
+    pet: 'none', petColor: 'natural', extraPets: Array.from({ length: PET_SLOTS - 1 }, () => ({ pet: 'none', petColor: 'natural' })), scene: 'studio',
   };
   // Tile crops (x y w h in the doll frame) so each wardrobe tile shows the part that changes.
   const VIEWS = {
@@ -1262,12 +1282,17 @@
   const isDressKey = k => k === 'dress' || k === 'dressColor' || k === 'dressPattern';
   const isSeparatesKey = k => /^(top|bottom)(Color|Pattern)?$/.test(k);
 
-  function defaultLook() { return Object.assign({}, DEFAULT); }
+  function defaultLook() { return { ...DEFAULT, extraPets: DEFAULT.extraPets.map(p => ({ ...p })) }; }
   function valid(key, val) { return !!LISTS[key] && typeof val === 'string' && LISTS[key].some(x => x.id === val); }
   function normalise(raw) {
     const d = defaultLook();
     if (!raw || typeof raw !== 'object') return d;
     for (const key of Object.keys(LISTS)) if (valid(key, raw[key])) d[key] = raw[key];
+    if (Array.isArray(raw.extraPets)) d.extraPets.forEach((place, i) => {
+      const p = raw.extraPets[i];
+      if (valid('pet', p?.pet)) place.pet = p.pet;
+      if (valid('petColor', p?.petColor)) place.petColor = p.petColor;
+    });
     // Old looks used one colour for the whole Sparkle drawer and hair ties.
     for (const key of SPARKLE) if (!valid(key + 'Color', raw[key + 'Color'])) d[key + 'Color'] = d.bling;
     d.outfit = raw.outfit === 'dress' ? 'dress' : 'separates';
@@ -1391,7 +1416,7 @@
       hat: () => drawHat(ctx, s.hat, ctx.hat),
       carry: () => drawCarry(ctx, s.carry, ctx.carry),
       bracelet: () => drawBracelet(ctx, s.bracelet, ctx.bracelet),
-      pet: () => drawPet(ctx, s.pet, ctx.pet),
+      pet: () => drawPets(ctx),
     };
     const parts = LAYERS.filter(n => !hide.has(n)).map(n => draw[n]());
     return `<defs>${ctx.defs.join('')}</defs>` + parts.join('');
@@ -1422,7 +1447,7 @@
   root.DressUp = {
     LISTS, DEFAULT, VIEWS, LAYERS, MAX_PHOTOS, INVITATIONS, HAT_GROUPS,
     STORAGE: { look: 'dus-look', photos: 'dus-photos', sound: 'dus-sound' },
-    normalise, apply, isWorn, defaultLook, randomLook, normalisePhotos,
+    normalise, apply, isWorn, defaultLook, randomLook, normalisePhotos, PET_SLOTS, petAt, setPet,
     wearPicnicSet: look => normalise({ ...look, ...PICNIC_SET, outfit: 'separates' }),
     renderDoll, renderScene, renderSwatch, swatchCss,
     _internal: { mirrorPath, mix, shade, tint, lum },

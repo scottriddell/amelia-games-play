@@ -106,7 +106,8 @@
       { label: 'Hold', pic: art('82 434 100 122', ['carry'], { carry: 'bag', bling: 'purple' }), shelf: [tiles('carry')], dock: [swatches('carryColor', 'Hold colour')] }] },
     { id: 'wings', icon: art('24 178 352 280', ['wings'], { wings: 'butterfly', wingColor: 'candy' }), label: 'Wings', kinds: [
       { shelf: [tiles('wings')], dock: [swatches('wingColor', 'Colour'), patterns('wingPattern', 'wingColor', 'Pattern')] }] },
-    { id: 'pets', icon: art('258 548 122 144', ['pet'], { pet: 'kitten' }), label: 'Pets', kinds: [{ shelf: [tiles('pet')], dock: [swatches('petColor', 'Colour')] }] },
+    { id: 'pets', icon: art('258 548 122 144', ['pet'], { pet: 'kitten' }), label: 'Pets', kinds: Array.from({ length: DU.PET_SLOTS },
+      () => ({ shelf: [tiles('pet')], dock: [swatches('petColor', 'Colour')] })) },
     { id: 'places', icon: { view: '-200 -40 800 760', draw: uid => DU.renderScene({ scene: 'garden' }, uid) }, label: 'Places', kinds: [{ shelf: [tiles('scene')] }] },
     { id: 'photos', icon: line('<path d="M4.5 7.5h3L9 5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13" r="3.6"/>'), label: 'Photos', kinds: [{ shelf: [{ type: 'photos' }] }] },
   ];
@@ -169,7 +170,9 @@
     if (!chips.hidden) kinds.forEach((kind, i) => {
       const b = document.createElement('button'), word = document.createElement('span');
       b.type = 'button'; b.className = 'chip';
-      word.textContent = kind.label; b.append(picture(kind.pic, 'k-' + i), word);
+      if (tab !== 'pets') {
+        word.textContent = kind.label; b.append(picture(kind.pic, 'k-' + i), word);
+      }
       b.addEventListener('click', () => { if ((kindOpen[tab] || 0) !== i) { kindOpen[tab] = i; openKind(); chime([587.33]); } });
       chips.append(b);
     });
@@ -181,6 +184,15 @@
     const { kinds } = TABS.find(x => x.id === tab), at = kindOpen[tab] || 0;
     [...chips.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === at)));
     live = [];
+    if (tab === 'pets') live.push(() => {
+      [...chips.children].forEach((b, i) => {
+        const { pet, petColor } = DU.petAt(look, i);
+        const empty = pet === 'none';
+        b.setAttribute('aria-label', 'Pet ' + (i + 1) + (empty ? ', add a pet' : ', ' + nameOf('pet', pet)));
+        const icon = empty ? line('<path d="M5 12h14M12 5v14"/>') : art(DU.VIEWS.pet, ['pet'], { pet, petColor });
+        b.replaceChildren(picture(icon, 'place-' + i), String(i + 1));
+      });
+    });
     for (const [place, sections] of [[shelf, kinds[at].shelf], [dock, kinds[at].dock || []]]) {
       place.textContent = ''; place.scrollTop = 0; place.hidden = !sections.length;
       for (const sec of sections) {
@@ -211,15 +223,17 @@
       const b = button('tile', item.name), pic = svg(alone ? '133 532 134 154' : view), word = document.createElement('span');
       word.textContent = item.name; b.append(pic, word);
       b.addEventListener('click', () => {
-        const off = OPTIONAL.has(sec.key) && item.id !== 'none' && DU.isWorn(look, sec.key, item.id);
+        const off = OPTIONAL.has(sec.key) && item.id !== 'none' && DU.isWorn(currentChoice(), sec.key, item.id);
         change(sec.key, off ? 'none' : item.id);
         if (sec.invitations) say('Dress up, then tap Photo! 📷');
       });
       const uid = `t-${sec.key}-${item.id}`;
       live.push(() => {
-        const preview = DU.apply(look, sec.key, item.id);
+        const preview = sec.key === 'pet'
+          ? { ...look, extraPets: [], pet: item.id, petColor: currentChoice().petColor }
+          : DU.apply(look, sec.key, item.id);
         pic.innerHTML = (sec.key === 'scene' ? DU.renderScene(preview, uid + '-s') : '') + DU.renderDoll(preview, uid, { hide });
-        b.setAttribute('aria-pressed', String(DU.isWorn(look, sec.key, item.id)));
+        b.setAttribute('aria-pressed', String(DU.isWorn(currentChoice(), sec.key, item.id)));
       });
       grid.append(b);
     }
@@ -234,7 +248,7 @@
     wear.textContent = 'Wear picnic set';
     wear.addEventListener('click', () => {
       const outfit = DU.wearPicnicSet(look);
-      if (Object.keys(outfit).some(key => outfit[key] !== look[key])) {
+      if (JSON.stringify(outfit) !== JSON.stringify(look)) {
         remember();
         look = outfit;
         saved('Picnic set on!');
@@ -250,7 +264,7 @@
       const b = button('swatch', item.name);
       b.style.background = DU.swatchCss(sec.key, item.id);
       b.addEventListener('click', () => change(sec.key, item.id));
-      live.push(() => b.setAttribute('aria-pressed', String(look[sec.key] === item.id)));
+      live.push(() => b.setAttribute('aria-pressed', String(currentChoice()[sec.key] === item.id)));
       row.append(b);
     }
     return row;
@@ -371,10 +385,13 @@
   function remember() { history.push(look); if (history.length > 60) history.shift(); }
   function say(text) { hint.textContent = text; }
   function saved(text) { write(KEYS.look, look); drawStage(); refreshPanel(); say(text); }
+  function currentChoice() {
+    return tab === 'pets' ? DU.petAt(look, kindOpen.pets || 0) : look;
+  }
   function change(key, id) {
-    if (look[key] === id && DU.isWorn(look, key, id)) { say(nameOf(key, id)); return; }
+    if (currentChoice()[key] === id && DU.isWorn(currentChoice(), key, id)) { say(nameOf(key, id)); return; }
     remember();
-    look = DU.apply(look, key, id);
+    look = tab === 'pets' ? DU.setPet(look, kindOpen.pets || 0, key, id) : DU.apply(look, key, id);
     saved(id === 'none' ? 'Taken off.' : nameOf(key, id));
     chime([659.25, 783.99]);
   }
@@ -398,8 +415,8 @@
   function fitStage() {
     const r = stage.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    // Show at least x 26..374 (the doll and her wings) and y -32..692 (unicorn horn to shadow).
-    const top = -32, tall = 724, minW = 348, aspect = r.width / r.height;
+    // Include both pairs of pets even on narrow stages.
+    const top = -32, tall = 724, minW = 400, aspect = r.width / r.height;
     let w, h;
     if (aspect > minW / tall) { h = tall; w = h * aspect; } else { w = minW; h = w / aspect; }
     stageSvg.setAttribute('viewBox', `${(200 - w / 2).toFixed(1)} ${(top + tall / 2 - h / 2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
