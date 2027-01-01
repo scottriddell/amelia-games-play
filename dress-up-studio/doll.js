@@ -837,8 +837,9 @@
         P(SASH, k.c, { w: 2.2 }) + P(heart(200, 374, 5.6), k.light, { w: 1.4 });
     }
     if (id === 'overalls') {
-      // Crisp white short-sleeve T-shirt underneath simple coloured overalls bib + brass buttons.
-      const tee = union([TEE].concat(sleeves(0.3, 32, 29)), '#FFFFFF', { stroke: LINE });
+      // Crisp white short-sleeve T-shirt tucked inside simple coloured overalls bib + brass buttons.
+      const teeTucked = 'M184 258 C190 270 210 270 216 258 C230 260 244 266 250 278 C254 290 248 306 243 326 C239 346 235 362 233 374 L167 374 C165 362 161 346 157 326 C152 306 146 290 150 278 C156 266 170 260 184 258 Z';
+      const tee = union([teeTucked].concat(sleeves(0.3, 32, 29)), '#FFFFFF', { stroke: LINE });
       const bib = 'M174 300 L226 300 L234 374 L166 374 Z';
       return tee + L('M184 260 C190 272 210 272 216 260', '#D7CEDC', 4) +
         both(P('M176 258 L187 260 L185 308 L173 308 Z', k.c, { w: 2.2 })) +

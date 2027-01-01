@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-23';
+const VERSION = 'amelias-hub-24';
 const FILES = [
   './',
   'index.html',
