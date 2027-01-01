@@ -546,11 +546,71 @@
   const cuffs = (k, t0, t1, w) => union(pair(tube(t0, t1, w, w)), k.dark);
   const PUFF = ell(154, 290, 20, 17);
 
-  const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper'], ['royal', 'Royal coat']]);
+  const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper'], ['royal', 'Royal coat'],
+    ['plain-tee', 'Plain T-shirt'], ['shirt', 'Button shirt'], ['king-robe', 'King robe'], ['king-jacket', 'King tunic']]);
+  // Tiny dark ermine spots for royal fur collars, hems, and the king crown.
+  const ermine = spots => spots.map(([x, y]) =>
+    F(`M${x} ${r1(y - 3.6)} C${r1(x + 2.6)} ${r1(y - 1)} ${r1(x + 3.2)} ${r1(y + 2.8)} ${x} ${r1(y + 3.6)} C${r1(x - 3.2)} ${r1(y + 2.8)} ${r1(x - 2.6)} ${r1(y - 1)} ${x} ${r1(y - 3.6)} Z`, '#3A2E3D') +
+    C(x, r1(y - 4.4), 1.3, '#3A2E3D')).join('');
   function drawTop(ctx, id, k) {
     const fold = foldLines('top-' + id);
     let m = '';
-    if (id === 'royal') {
+    if (id === 'plain-tee') {
+      m += union([TEE].concat(sleeves(0.3, 32, 29)), k.c, { over: k.over });
+      m += L('M184 260 C190 272 210 272 216 260', k.dark, 4);
+      m += both(fold('M152 316 L160 320', k.dark, 1.8, 0.5)) + fold('M164 402 C188 408 212 408 236 402', k.dark, 1.6, 0.45);
+    } else if (id === 'shirt') {
+      m += union([TEE].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
+      m += cuffs(k, 0.87, 0.96, 26);
+      m += P('M194 268 L206 268 L206 413 L194 413 Z', k.light, { stroke: k.dark, w: 1.5 });
+      m += [288, 314, 340, 366, 392].map(y => C(200, y, 2.6, '#FFFFFF', { stroke: k.dark, w: 1.2 })).join('');
+      m += both(P('M183 256 L200 271 L188 286 L174 268 Z', k.light, { stroke: k.dark, w: 2 }));
+      m += P('M213 308 L232 308 L232 332 L213 332 Z', k.c, { stroke: k.dark, w: 1.6 }) + L('M213 313 L232 313', k.dark, 1.4);
+      m += fold('M164 406 C188 412 212 412 236 406', k.dark, 1.8, 0.45);
+    } else if (id === 'king-robe') {
+      // Regal tunic with long sleeves, draped velvet mantle, ermine collar/trim, and gold chain clasp.
+      m += union([TEE].concat(sleeves(0.95, 32, 25)), k.dark, { over: k.over });
+      m += cuffs(k, 0.86, 0.96, 27);
+      m += both(L('M127 408 L150 412', GOLD, 3.2));
+      // Velvet mantle front panels draping down each side from the shoulders.
+      const panel = 'M152 266 C144 282 142 330 144 416 L179 416 C180 356 182 298 182 262 Z';
+      m += both(P(panel, k.c, { w: 2.6 }) + (k.over ? F(panel, k.over) : ''));
+      // Ermine fur front strips down both inner edges of the mantle.
+      m += both(P('M172 280 L182 280 L183 416 L171 416 Z', '#FCF9F4', { stroke: '#C8BCC8', w: 1.6 }));
+      m += both(ermine([[177, 312], [177, 344], [177, 376], [177, 404]]));
+      // Wide royal belt and gold buckle underneath the open mantle.
+      m += P('M182 374 L218 374 L218 389 L182 389 Z', shade(k.c, 0.35), { w: 1.8 }) + P('M191 372 L209 372 L209 391 L191 391 Z', GOLD, { w: 1.6 }) + C(200, 381.5, 3.2, k.light);
+      // Plush ermine fur capelet collar across shoulders and chest.
+      const collar = 'M140 278 C144 256 170 250 184 256 C192 266 208 266 216 256 C230 250 256 256 260 278 C264 296 248 308 232 300 C222 308 210 302 200 308 C190 302 178 308 168 300 C152 308 136 296 140 278 Z';
+      m += P(collar, '#FCF9F4', { stroke: '#BFB3C4', w: 2.2 });
+      m += ermine([[156, 286], [176, 290], [200, 296], [224, 290], [244, 286]]);
+      // Gold royal chain + circular medallion clasps across the collar.
+      m += L('M172 280 Q200 299 228 280', '#885436', 5) + L('M172 280 Q200 299 228 280', '#FFD573', 2.8);
+      m += both(C(171, 279, 6.2, GOLD, { stroke: '#885436', w: 1.5 }) + C(171, 279, 3, k.c));
+    } else if (id === 'king-jacket') {
+      // Ceremonial king tunic with high collar, diagonal royal sash, star medal, epaulets and gold trim.
+      m += union([TEE].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
+      m += cuffs(k, 0.86, 0.96, 27);
+      const braid = d => L(d, '#885436', 4.8) + L(d, '#FFD573', 2.8);
+      m += both(braid('M127 409 L150 413'));
+      // High standing collar with gold rim.
+      m += P('M181 249 Q200 256 219 249 L219 266 Q200 278 181 266 Z', k.dark, { w: 2 });
+      m += braid('M182 252 Q200 259 218 252');
+      // Diagonal ceremonial royal sash running across the chest.
+      const sash = 'M172 260 L190 264 L236 376 L216 378 Z';
+      m += P(sash, '#FFF4E0', { stroke: '#885436', w: 1.8 }) + L('M175 266 L220 375', GOLD, 2.2) + L('M187 268 L233 374', GOLD, 2.2);
+      // Gold shoulder epaulets with short fringe.
+      m += both(P('M141 281 Q148 265 175 261 L175 273 Q156 276 145 285 Z', GOLD, { stroke: '#885436', w: 1.6 }) +
+        L('M148 283 L149 289 M155 280 L156 286 M162 277 L163 283', GOLD, 2.8));
+      // Double column of neat gold buttons.
+      m += [294, 318, 342, 366].map(y => both(C(186, y, 3.2, '#FFD573', { stroke: '#885436', w: 1.2 }))).join('');
+      // Royal star medal pinned on the right chest.
+      m += P('M216 296 L228 296 L226 308 L222 311 L218 308 Z', k.dark, { w: 1.2 }) +
+        P(star(222, 316, 8.5, 3.8, 6), '#FFD573', { stroke: '#885436', w: 1.4 }) + C(222, 316, 2.6, '#FFF8CC');
+      // Waist belt + ornate buckle.
+      m += P('M163 378 Q200 383 237 378 L240 392 Q200 398 160 392 Z', k.dark, { w: 2 }) +
+        P('M190 379 L210 379 L210 394 L190 394 Z', GOLD, { stroke: '#885436', w: 1.6 }) + F(star(200, 386.5, 5.5, 2.5), '#FFF6CA');
+    } else if (id === 'royal') {
       m += union([TEE].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
       m += cuffs(k, 0.86, 0.96, 27);
       const braid = d => L(d, '#885436', 5) + L(d, '#FFD573', 3) + L(d, '#FFF5B9', 1);
@@ -610,11 +670,18 @@
   const tier = (top, hemY, w, n) => `M${200 - top} 366 L${200 + top} 366 C${200 + top + 10} ${366 + (hemY - 366) * 0.4} ${200 + w - 6} ${hemY - 16} ${200 + w} ${hemY}` + scallop(200 + w, 200 - w, hemY, n, 14) + ` C${200 - w + 6} ${hemY - 16} ${200 - top - 10} ${366 + (hemY - 366) * 0.4} ${200 - top} 366 Z`;
   const WAIST = 'M165 362 L235 362 L236 378 L164 378 Z';
   const BOTTOMS = list([['skirt', 'Skirt'], ['pleats', 'Pleated'], ['tutu', 'Tutu'], ['shorts', 'Shorts'], ['jeans', 'Trousers'], ['leggings', 'Leggings'],
-    ['picnic-skirt', 'Picnic skirt']]);
+    ['picnic-skirt', 'Picnic skirt'], ['royal-pants', 'Royal trousers']]);
   function drawBottom(ctx, id, k) {
     const fold = foldLines('bottom-' + id);
     let m = '';
-    if (id === 'pleats') {
+    if (id === 'royal-pants') {
+      m += cloth('M166 366 L234 366 C238 386 241 396 241 410 C242 452 236 496 233 530 C231 570 229 606 229 642 L205 642 C204 606 203 570 202 530 C202 500 201 470 200 446 C199 470 198 500 198 530 C197 570 196 606 195 642 L171 642 C171 606 169 570 167 530 C164 496 158 452 159 410 C159 396 162 386 166 366 Z', k);
+      // Gold braid stripes down each outer leg seam.
+      const stripe = 'M169 380 C165 426 166 480 170 530 C172 570 174 606 174 640';
+      m += both(L(stripe, '#885436', 6) + L(stripe, '#FFD573', 3.4));
+      m += P(WAIST, k.dark) + P('M192 363 L208 363 L208 377 L192 377 Z', GOLD, { stroke: '#885436', w: 1.5 }) + L('M200 378 L200 420', k.dark, 2, 0.8);
+      m += both(L('M171 630 L195 630', GOLD, 2.6, 0.85));
+    } else if (id === 'pleats') {
       m += cloth('M168 366 L232 366 C236 396 248 440 258 482 L245 488 L232 482 L219 488 L206 482 L193 488 L180 482 L167 488 L154 482 L142 488 C150 440 162 396 168 366 Z', k);
       for (const [a, b] of [[176, 154], [188, 180], [200, 206], [212, 219], [224, 245]]) m += fold(`M${a} 380 L${b} 484`, k.dark, 2, 0.7);
       m += P(WAIST, k.dark);
@@ -652,11 +719,75 @@
   const bow = (x, y, c, s = 1) => P(`M${x} ${y} C${x - 14 * s} ${y - 12 * s} ${x - 20 * s} ${y + 2 * s} ${x - 16 * s} ${y + 8 * s} C${x - 12 * s} ${y + 12 * s} ${x - 6 * s} ${y + 6 * s} ${x} ${y} Z`, c, { w: 2 }) +
     P(`M${x} ${y} C${x + 14 * s} ${y - 12 * s} ${x + 20 * s} ${y + 2 * s} ${x + 16 * s} ${y + 8 * s} C${x + 12 * s} ${y + 12 * s} ${x + 6 * s} ${y + 6 * s} ${x} ${y} Z`, c, { w: 2 }) +
     C(x, y, 4 * s, c, { stroke: LINE, w: 2 });
-  const DRESSES = list([['sundress', 'Sundress'], ['party', 'Party dress'], ['princess', 'Princess gown'], ['fairy', 'Fairy dress'], ['skater', 'Skater dress'], ['mermaid', 'Mermaid gown'], ['ice', 'Ice gown']]);
+  const DRESSES = list([['sundress', 'Sundress'], ['party', 'Party dress'], ['princess', 'Princess gown'], ['fairy', 'Fairy dress'], ['skater', 'Skater dress'], ['mermaid', 'Mermaid gown'], ['ice', 'Ice gown'],
+    ['flower-fairy', 'Flower fairy'], ['heart', 'Heart dress'], ['overalls', 'Overalls'], ['ballgown', 'Ballgown'], ['wedding', 'Wedding dress']]);
   // Ice stays icy blue whatever colour the gown is. Snowflakes turn blue on a very pale gown so they still show.
   const frost = k => (lum(k.c) > 0.86 ? '#79B4E0' : '#FFFFFF');
+  // Wedding dress keeps a dreamy bridal softness even on bright colours, while staying tintable for paint-stage2.py.
+  const bridalTone = k => ({ ...k, c: mix(k.c, '#FFFFFF', 0.62), dark: mix(k.c, '#E8DFEE', 0.4), light: '#FFFFFF' });
   function dressSkirt(ctx, id, k) {
     const fold = foldLines(`dress-${id}-skirt`);
+    if (id === 'flower-fairy') {
+      // Puffed-out knee-length flower petal skirt: fluffy lighter under-petals + wide overlapping outer petals.
+      const under = 'M166 370 L234 370 C266 404 294 456 296 516 C282 534 268 518 256 534 C242 544 226 528 214 540 C206 546 194 546 186 540 C174 528 158 544 144 534 C132 518 118 534 104 516 C106 456 134 404 166 370 Z';
+      const petal = d => cloth(d, k);
+      return cloth(under, { c: k.light, over: k.over }) +
+        // Wide outer side petals puffing out around the hips to knee length.
+        petal('M166 372 C136 392 98 446 96 502 C118 524 148 504 166 480 C168 442 172 406 176 372 Z') +
+        petal('M234 372 C264 392 302 446 304 502 C282 524 252 504 234 480 C232 442 228 406 224 372 Z') +
+        // Mid overlapping petals.
+        petal('M174 372 C152 408 134 468 138 520 C162 536 186 512 198 486 C198 442 194 404 188 372 Z') +
+        petal('M226 372 C248 408 266 468 262 520 C238 536 214 512 202 486 C202 442 206 404 212 372 Z') +
+        // Front centre blooming petal.
+        petal('M182 372 C168 418 164 480 200 532 C236 480 232 418 218 372 Z') +
+        // Darker calyx petals hugging the waist for a true flower silhouette.
+        P('M166 370 L234 370 L248 412 Q232 400 220 422 Q208 402 200 428 Q192 402 180 422 Q168 400 152 412 Z', k.dark, { w: 2.2 }) +
+        fold('M200 388 L200 518', k.dark, 1.8, 0.45) +
+        [[134, 464, 5], [266, 464, 5], [170, 488, 4.5], [230, 488, 4.5], [200, 456, 5.5], [156, 434, 4], [244, 434, 4]].map(([x, y, s]) => F(sparkle(x, y, s), '#FFFFFF', 0.92)).join('');
+    }
+    if (id === 'heart') {
+      // Classic clean A-line skirt flaring smoothly from the waist to mid-calf.
+      return cloth('M166 370 L234 370 C248 424 274 498 290 572 C242 588 158 588 110 572 C126 498 152 424 166 370 Z', k) +
+        fold('M184 388 C176 446 164 514 156 574', k.dark, 2, 0.45) +
+        fold('M216 388 C224 446 236 514 244 574', k.dark, 2, 0.45) +
+        fold('M200 390 L200 578', k.dark, 1.8, 0.35);
+    }
+    if (id === 'overalls') {
+      // Simple short-length coloured overalls shorts.
+      return cloth('M166 366 L234 366 C238 390 242 420 244 454 L205 458 C204 442 202 428 200 420 C198 428 196 442 195 458 L156 454 C158 420 162 390 166 366 Z', k) +
+        both(L('M158 446 L196 450', k.dark, 2.4, 0.8) + L('M168 380 C172 394 184 398 190 382', k.dark, 1.8, 0.65)) +
+        fold('M200 378 L200 412', k.dark, 2, 0.65) +
+        L('M166 372 Q200 375 234 372', k.dark, 1.8, 0.65);
+    }
+    if (id === 'ballgown') {
+      // Full dramatic puffing-out ballgown skirt billowing wide right from the hips.
+      return cloth('M62 638 C108 668 292 668 338 638 C324 654 298 672 266 658 C238 676 216 658 200 668 C184 658 162 676 134 658 C102 672 76 654 62 638 Z', { c: k.light, over: k.over }) +
+        cloth('M166 368 L234 368 C306 380 338 476 336 634 C276 664 124 664 64 634 C62 476 94 380 166 368 Z', k) +
+        // Soft curved overskirt puff lines/folds radiating from the fitted waist.
+        fold('M176 382 C136 426 108 524 102 632', k.dark, 2.2, 0.45) +
+        fold('M224 382 C264 426 292 524 298 632', k.dark, 2.2, 0.45) +
+        fold('M190 388 C174 456 158 552 154 642', k.dark, 2, 0.4) +
+        fold('M210 388 C226 456 242 552 246 642', k.dark, 2, 0.4) +
+        fold('M200 392 L200 648', k.dark, 1.8, 0.35) +
+        // Delicate scalloped hem highlight trim.
+        L('M66 628 C126 656 274 656 334 628', k.light, 4.5, 0.75) +
+        [[108, 582, 5.5], [292, 582, 5.5], [154, 616, 4.5], [246, 616, 4.5], [200, 600, 5]].map(([x, y, s]) => F(sparkle(x, y, s), '#FFFFFF', 0.85)).join('');
+    }
+    if (id === 'wedding') {
+      const w = bridalTone(k);
+      const layer = (yTop, hemY, hw, n) =>
+        `M${200 - 34} ${yTop} L${200 + 34} ${yTop} C${200 + hw * 0.78} ${yTop + (hemY - yTop) * 0.25} ${200 + hw} ${hemY - 52} ${200 + hw} ${hemY}` +
+        scallop(200 + hw, 200 - hw, hemY, n, 14) +
+        ` C${200 - hw} ${hemY - 52} ${200 - hw * 0.78} ${yTop + (hemY - yTop) * 0.25} ${200 - 34} ${yTop} Z`;
+      return cloth(layer(370, 650, 122, 10), w) +
+        // Soft scalloped white lace overskirt tiers for a fancy bridal silhouette.
+        P(layer(370, 578, 102, 8), '#FFFFFF', { stroke: '#C9BED2', w: 2, fo: 0.72 }) +
+        P(layer(370, 494, 78, 7), '#FFFFFF', { stroke: '#C9BED2', w: 2, fo: 0.82 }) +
+        // Tiny scattered pearls & sparkles across the lace skirt.
+        [[148, 466], [200, 476], [252, 466], [132, 548], [176, 560], [224, 560], [268, 548], [116, 622], [164, 636], [200, 630], [236, 636], [284, 622]]
+          .map(([x, y]) => C(x, y, 2.8, '#FFFDF9', { stroke: '#CFC4D8', w: 0.9 })).join('') +
+        [[168, 514, 5], [234, 520, 4.5], [200, 594, 5.5], [138, 596, 4], [262, 596, 4]].map(([x, y, s]) => F(sparkle(x, y, s), '#FFFFFF', 0.95)).join('');
+    }
     if (id === 'ice') {
       return P('M110 600 L290 600 L304 634 L292 662 L280 638 L266 672 L250 642 L234 676 L217 644 L200 680 L183 644 L166 676 L150 642 L134 672 L120 638 L108 662 L96 634 Z', ICE, { stroke: ICE_LINE, w: 2.4 }) +
         cloth('M166 370 L234 370 C250 420 284 520 298 622 L286 640 L272 618 L256 646 L238 620 L220 650 L200 622 L180 650 L162 620 L144 646 L128 618 L114 640 L102 622 C116 520 150 420 166 370 Z', k) +
@@ -690,6 +821,53 @@
   function dressTop(ctx, id, k) {
     const fold = foldLines(`dress-${id}-top`);
     let m = '';
+    if (id === 'flower-fairy') {
+      // Darker-shade strapless curved bodice covered in delicate sparkles + petal waist sash.
+      const bodice = 'M159 294 C172 284 188 286 200 296 C212 286 228 284 241 294 C240 322 236 348 234 378 L166 378 C164 348 160 322 159 294 Z';
+      return cloth(bodice, { c: k.dark, dark: shade(k.dark, 0.2), light: k.light, over: k.over }) +
+        L('M160 296 C173 287 188 289 200 298 C212 289 227 287 240 296', k.light, 3, 0.8) +
+        [[176, 314, 5], [222, 316, 4.5], [200, 326, 6], [182, 344, 4.2], [218, 346, 4.8], [200, 356, 3.8]].map(([x, y, s]) => F(sparkle(x, y, s), '#FFFFFF', 0.95)).join('') +
+        P(SASH, k.light, { w: 2 }) + F(sparkle(200, 374, 7), '#FFFFFF');
+    }
+    if (id === 'heart') {
+      // Darker-shade strapless heart-shaped bodice with distinct rounded heart lobes and deep centre dip.
+      const heartBodice = 'M158 292 C164 274 188 272 200 298 C212 272 236 274 242 292 C240 322 236 348 234 378 L166 378 C164 348 160 322 158 292 Z';
+      return cloth(heartBodice, { c: k.dark, dark: shade(k.dark, 0.2), light: k.light, over: k.over }) +
+        L('M160 293 C165 278 187 276 200 299 C213 276 235 278 240 293', k.light, 2.8, 0.72) +
+        P(SASH, k.c, { w: 2.2 }) + P(heart(200, 374, 5.6), k.light, { w: 1.4 });
+    }
+    if (id === 'overalls') {
+      // Crisp white short-sleeve T-shirt underneath simple coloured overalls bib + brass buttons.
+      const tee = union([TEE].concat(sleeves(0.3, 32, 29)), '#FFFFFF', { stroke: LINE });
+      const bib = 'M174 300 L226 300 L234 374 L166 374 Z';
+      return tee + L('M184 260 C190 272 210 272 216 260', '#D7CEDC', 4) +
+        both(P('M176 258 L187 260 L185 308 L173 308 Z', k.c, { w: 2.2 })) +
+        cloth(bib, k) +
+        P('M186 320 L214 320 L214 342 Q200 350 186 342 Z', k.c, { stroke: k.dark, w: 1.8 }) +
+        L('M186 325 L214 325', k.dark, 1.4, 0.6) +
+        both(C(180, 307, 4.4, '#E9BE4C', { stroke: LINE, w: 1.3 }) + C(179, 306, 1.3, '#FFF8CC')) +
+        both(C(174, 370, 2.8, '#E9BE4C', { stroke: LINE, w: 1.1 }));
+    }
+    if (id === 'ballgown') {
+      // Fitted sweetheart bodice with delicate off-the-shoulder straps and pointed basque waist.
+      const bodice = 'M158 292 C170 280 189 280 200 295 C211 280 230 280 242 292 C239 320 235 348 234 370 Q200 400 166 370 C165 348 161 320 158 292 Z';
+      return union(pair(ell(154, 288, 17, 10)), k.light, { w: 2.2 }) +
+        cloth(bodice, k) +
+        both(fold('M181 304 C182 328 184 352 186 374', k.dark, 1.8, 0.5)) +
+        L('M160 294 C172 283 188 283 200 296 C212 283 228 283 240 294', k.light, 3.6, 0.85) +
+        L('M166 370 Q200 398 234 370', k.light, 3, 0.85) +
+        F(sparkle(200, 316, 5.5), '#FFFFFF', 0.9);
+    }
+    if (id === 'wedding') {
+      // Fancy bridal lace sweetheart bodice with delicate off-shoulder lace puffs, pearls, and a coloured satin bow.
+      const w = bridalTone(k);
+      const bodice = 'M158 292 C169 279 189 279 200 295 C211 279 231 279 242 292 C240 320 236 348 234 378 L166 378 C164 348 160 320 158 292 Z';
+      return union(pair(ell(152, 288, 19, 12)), '#FFFFFF', { stroke: '#C9BED2', w: 2.2 }) +
+        cloth(bodice, w) +
+        P('M158 292 C170 280 189 280 200 295 C211 280 230 280 242 292 L240 318 Q228 308 218 320 Q208 308 200 322 Q192 308 182 320 Q172 308 160 318 Z', '#FFFFFF', { stroke: '#C9BED2', w: 1.6, fo: 0.9 }) +
+        [168, 178, 188, 200, 212, 222, 232].map(x => C(x, x === 200 ? 295 : 289, 2.5, '#FFFDF9', { stroke: '#C9BED2', w: 0.9 })).join('') +
+        P(SASH, k.c, { w: 2.2 }) + bow(200, 374, k.c, 1.05);
+    }
     if (id === 'ice') {
       return union([BODICE_SLEEVE.replace('M184 258 C190 272 210 272 216 258', 'M184 258 C188 284 212 284 216 258')].concat(sleeves(0.12, 28, 28)), k.c, { over: k.over }) +
         both(P('M136 300 L132 276 L142 286 L144 262 L154 278 L162 256 L168 276 L166 290 C156 288 144 292 136 300 Z', ICE, { stroke: ICE_LINE, w: 2.2 })) +
@@ -765,10 +943,11 @@
   const HATS = list([['none', 'None'], ['crown', 'Crown'], ['tiara', 'Tiara'], ['bow', 'Big bow'], ['headband', 'Headband'], ['flowers', 'Flower crown'],
     ['cat', 'Kitty ears'], ['bunny', 'Bunny ears'], ['unicorn', 'Unicorn'], ['sunhat', 'Sun hat'], ['beanie', 'Bobble hat'],
     ['pearl-band', 'Pearl band'], ['butterfly-band', 'Butterfly band'], ['star-band', 'Star band'], ['ribbon-band', 'Ribbon band'],
-    ['ice-tiara', 'Ice tiara'], ['ice-band', 'Ice band'], ['heart-tiara', 'Heart tiara'], ['star-tiara', 'Moon tiara'], ['flower-tiara', 'Flower tiara'], ['butterfly-tiara', 'Butterfly tiara']]);
+    ['ice-tiara', 'Ice tiara'], ['ice-band', 'Ice band'], ['heart-tiara', 'Heart tiara'], ['star-tiara', 'Moon tiara'], ['flower-tiara', 'Flower tiara'], ['butterfly-tiara', 'Butterfly tiara'],
+    ['king-crown', 'King crown']]);
   // How the Hats drawer groups them. Every hat belongs in one group (a test checks).
   const HAT_GROUPS = {
-    tiaras: ['none', 'crown', 'tiara', 'ice-tiara', 'heart-tiara', 'star-tiara', 'flower-tiara', 'butterfly-tiara'],
+    tiaras: ['none', 'crown', 'king-crown', 'tiara', 'ice-tiara', 'heart-tiara', 'star-tiara', 'flower-tiara', 'butterfly-tiara'],
     bands: ['none', 'headband', 'flowers', 'pearl-band', 'butterfly-band', 'star-band', 'ribbon-band', 'ice-band'],
     ears: ['none', 'cat', 'bunny', 'unicorn'],
     hats: ['none', 'bow', 'sunhat', 'beanie'],
@@ -796,8 +975,9 @@
         if (id === 'sunhat') return wear('translate(200 0) scale(1.1 .96) translate(-200 0)', painted);
         if (id === 'bow') return wear('translate(243 86) rotate(22) scale(.77) translate(-200 -70)', painted);
         // The original paintings show the empty opening. Tuck the back rim behind the hair.
-        const crown = id === 'crown';
-        const edge = crown ? 'M140 0 H260 V86 Q200 68 140 86 Z' : 'M110 0 H290 V117 Q200 108 110 117 Z';
+        const crown = id === 'crown' || id === 'king-crown';
+        const edge = id === 'king-crown' ? 'M126 -10 H274 V88 Q200 72 126 88 Z'
+          : crown ? 'M140 0 H260 V86 Q200 68 140 86 Z' : 'M110 0 H290 V117 Q200 108 110 117 Z';
         ctx.defs.push(`<clipPath id="${ctx.uid}-rim"><path d="${edge}"/></clipPath>`);
         const front = `<g clip-path="url(#${ctx.uid}-rim)">${painted}</g>`;
         const lift = ctx.s.hair === 'curly' ? -12 : 0;
@@ -816,6 +996,17 @@
         return P('M166 74 L162 34 L183 56 L200 24 L217 56 L238 34 L234 74 Z', gold) + P('M164 62 L236 62 L236 78 L164 78 Z', goldD) +
           C(182, 70, 4.2, k.c, { stroke: LINE, w: 1.4 }) + C(200, 70, 5, k.c, { stroke: LINE, w: 1.4 }) + C(218, 70, 4.2, k.c, { stroke: LINE, w: 1.4 }) +
           C(162, 34, 4.5, gold, { stroke: LINE, w: 1.6 }) + C(200, 24, 4.5, gold, { stroke: LINE, w: 1.6 }) + C(238, 34, 4.5, gold, { stroke: LINE, w: 1.6 });
+      case 'king-crown':
+        // Classic closed royal King crown: plush velvet dome, gold arches, orb + cross, jewels, and white ermine trim.
+        return P('M152 68 C144 36 168 18 200 20 C232 18 256 36 248 68 Z', k.c, { w: 2.6 }) +
+          L('M200 20 C190 36 186 52 186 68 M200 20 C210 36 214 52 214 68 M152 62 C152 26 178 16 200 20 C222 16 248 26 248 62', LINE, 8.5) +
+          L('M200 20 C190 36 186 52 186 68 M200 20 C210 36 214 52 214 68 M152 62 C152 26 178 16 200 20 C222 16 248 26 248 62', gold, 4.5) +
+          P('M200 1 L200 15 M194 7 L206 7', gold, { stroke: LINE, w: 4.5 }) + P('M200 1 L200 15 M194 7 L206 7', gold, { stroke: gold, w: 2.2 }) +
+          C(200, 17, 6.5, gold, { stroke: LINE, w: 2 }) +
+          P('M152 54 L168 62 L182 48 L200 60 L218 48 L232 62 L248 54 L248 72 L152 72 Z', goldD) +
+          C(168, 63, 4.2, k.c, { stroke: LINE, w: 1.4 }) + C(200, 62, 5.2, k.c, { stroke: LINE, w: 1.4 }) + C(232, 63, 4.2, k.c, { stroke: LINE, w: 1.4 }) +
+          [160, 176, 192, 208, 224, 240].map(x => C(x, 73, 5.8, '#FCF9F4', { stroke: '#BFB3C4', w: 1.4 })).join('') +
+          [160, 176, 192, 208, 224, 240].map(x => C(x, 74, 1.4, '#3A2E3D')).join('');
       case 'tiara':
         return band('M146 98 C170 80 230 80 254 98', '#E3E8F2') + P('M172 86 L181 66 L190 82 L200 50 L210 82 L219 66 L228 86 C214 80 186 80 172 86 Z', '#EEF2FA', { w: 2.4 }) +
           P(heart(200, 72, 6), k.c, { w: 1.4 }) + C(181, 78, 3, k.c, { stroke: LINE, w: 1 }) + C(219, 78, 3, k.c, { stroke: LINE, w: 1 });
@@ -959,7 +1150,7 @@
   }
   function drawBracelet(ctx, id, k) {
     if (PAINT['bracelet-' + id]) {
-      const { top, dress, outfit } = ctx.s, sleeve = outfit === 'dress' ? dress === 'skater' : ['hoodie', 'jumper', 'royal'].includes(top);
+      const { top, dress, outfit } = ctx.s, sleeve = outfit === 'dress' ? dress === 'skater' : ['hoodie', 'jumper', 'royal', 'shirt', 'king-robe', 'king-jacket'].includes(top);
       const m = tinted('bracelet-' + id, k.c);
       // A long sleeve is wider than her wrist, so the bracelet goes round the cuff.
       return sleeve ? `<g transform="translate(264 420) scale(1.22) translate(-264 -420)">${m}</g>` : m;
@@ -1246,8 +1437,12 @@
     bottomColor: 'blue', shoes: 'ice-boots', hat: 'ice-tiara', hatColor: 'sky' };
   ROYAL['ice-princess'] = { ...ROYAL.princess, hair: 'side-plait', fringe: 'side', eyes: 'snow', dress: 'ice',
     shoes: 'ice-boots', hat: 'ice-band', hatColor: 'sky' };
+  ROYAL.king = { ...ROYAL.prince, top: 'king-robe', topColor: 'red', bottom: 'royal-pants', bottomColor: 'black',
+    shoes: 'boots', shoeColor: 'black', hat: 'king-crown', hatColor: 'red' };
+  ROYAL['ice-king'] = { ...ROYAL['ice-prince'], hair: 'short', top: 'king-robe', topColor: 'blue', topPattern: 'snowflakes',
+    bottom: 'royal-pants', bottomColor: 'white', hat: 'king-crown', hatColor: 'sky' };
   const LISTS = {
-    royal: list([['princess', 'Princess'], ['prince', 'Prince'], ['ice-princess', 'Ice princess'], ['ice-prince', 'Ice prince']]),
+    royal: list([['princess', 'Princess'], ['prince', 'Prince'], ['ice-princess', 'Ice princess'], ['ice-prince', 'Ice prince'], ['king', 'King'], ['ice-king', 'Ice king']]),
     glassesColor: FABRICS, necklaceColor: FABRICS, earringsColor: FABRICS, braceletColor: FABRICS, carryColor: FABRICS,
     skin: SKINS, eyes: EYES, eyeColor: EYE_COLORS, mouth: MOUTHS, lips: LIPS, cheeks: CHEEKS,
     hair: HAIRS, fringe: FRINGES, hairColor: HAIR_COLORS,
@@ -1274,7 +1469,7 @@
     royal: '22 -16 356 450',
     eyes: '136 128 128 80', mouth: '170 184 60 44', cheeks: '128 140 144 90',
     hair: '56 -4 288 400', fringe: '106 44 188 150',
-    top: '96 236 208 200', bottom: '96 352 208 320', dress: '66 236 268 436',
+    top: '96 236 208 200', bottom: '96 352 208 320', dress: '46 236 308 436',
     shoes: '146 550 108 128', hat: '64 -34 272 232',
     glasses: '114 128 172 88', necklace: '146 226 108 92', bracelet: '239 403 49 49', earrings: '100 136 200 96',
     carry: '20 210 360 350', wings: '0 130 400 380', pet: '252 540 134 154', scene: '-200 -40 800 800',
@@ -1327,17 +1522,22 @@
     const maybe = (p, arr) => (rnd() < p ? pick(real(arr)) : 'none');
     const th = THEMES[Math.floor(rnd() * THEMES.length)];
     const pat = () => (rnd() < 0.6 ? 'plain' : pick(PATTERNS));
-    const prince = base.royal.endsWith('prince');
+    const royalGuy = /(?:prince|king)$/.test(base.royal);
+    const king = base.royal.endsWith('king');
     return normalise({
       royal: base.royal, skin: base.skin, eyes: pick(EYES), eyeColor: base.eyeColor, mouth: pick(MOUTHS), lips: pick(LIPS), cheeks: pick(CHEEKS),
-      hair: prince ? 'crop' : pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
+      hair: royalGuy ? (rnd() < 0.7 ? 'crop' : 'short') : pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
       top: pick(TOPS), topColor: th[0], topPattern: pat(), bottom: pick(BOTTOMS), bottomColor: th[1], bottomPattern: rnd() < 0.8 ? 'plain' : pick(PATTERNS),
-      dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: !prince && rnd() < 0.45 ? 'dress' : 'separates',
+      dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: !royalGuy && rnd() < 0.45 ? 'dress' : 'separates',
       shoes: pick(real(SHOES)), shoeColor: th[2], hat: maybe(0.55, HATS), hatColor: th[2],
       glasses: maybe(0.25, GLASSES), necklace: maybe(0.4, NECKLACES), earrings: maybe(0.4, EARRINGS), carry: maybe(0.35, CARRY),
       bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], wingPattern: pat(), scene: pick(SCENES), bracelet: maybe(0.4, BRACELETS),
       pet: maybe(0.35, PETS), petColor: rnd() < 0.6 ? 'natural' : pick(PET_COLORS),
-      ...(prince ? { top: 'royal', bottom: rnd() < 0.7 ? 'jeans' : 'shorts', hat: ROYAL[base.royal].hat } : {}),
+      ...(royalGuy ? {
+        top: pick(king ? TOPS.filter(x => ['king-robe', 'king-jacket', 'royal'].includes(x.id)) : TOPS.filter(x => ['royal', 'plain-tee', 'shirt', 'king-jacket'].includes(x.id))),
+        bottom: pick(BOTTOMS.filter(x => (king ? ['royal-pants', 'jeans'] : ['jeans', 'royal-pants', 'shorts']).includes(x.id))),
+        hat: ROYAL[base.royal].hat,
+      } : {}),
     });
   }
 
