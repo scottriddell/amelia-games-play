@@ -1,6 +1,6 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
-const VERSION = 'amelias-hub-20';
+const VERSION = 'amelias-hub-21';
 const FILES = [
   './',
   'index.html',
@@ -251,6 +251,7 @@ const FILES = [
   'dress-up-studio/paint/eyes-sparkle.png',
   'dress-up-studio/paint/eyes-star.png',
   'dress-up-studio/paint/eyes-wow.png',
+  'dress-up-studio/paint/eyes-bright.png',
   'dress-up-studio/paint/fringe-bangs.png',
   'dress-up-studio/paint/fringe-middle.png',
   'dress-up-studio/paint/fringe-side.png',
@@ -282,6 +283,8 @@ const FILES = [
   'dress-up-studio/paint/hair-ringlets-locks.png',
   'dress-up-studio/paint/hair-short-back.png',
   'dress-up-studio/paint/hair-short-locks.png',
+  'dress-up-studio/paint/hair-crop-back.png',
+  'dress-up-studio/paint/hair-crop-locks.png',
   'dress-up-studio/paint/hair-side-plait-back.png',
   'dress-up-studio/paint/hair-side-plait-locks.png',
   'dress-up-studio/paint/hair-wavy-back.png',
@@ -315,6 +318,7 @@ const FILES = [
   'dress-up-studio/paint/top-blouse.png',
   'dress-up-studio/paint/top-hoodie.png',
   'dress-up-studio/paint/top-jumper.png',
+  'dress-up-studio/paint/top-royal.png',
   'dress-up-studio/paint/top-tank.png',
   'dress-up-studio/paint/top-tee.png',
   'dress-up-studio/paint/bracelet-bangles.png',
@@ -372,6 +376,9 @@ const FILES = [
   'dress-up-studio/paint/pet-kitten.png',
   'dress-up-studio/paint/pet-penguin.png',
   'dress-up-studio/paint/pet-polar-bear.png',
+  'dress-up-studio/paint/pet-hamster.png',
+  'dress-up-studio/paint/pet-hamster-kitty.png',
+  'dress-up-studio/paint/pet-polar-cub.png',
   'dress-up-studio/paint/pet-puppy.png',
   'dress-up-studio/paint/pet-unicorn.png',
   'dress-up-studio/paint/wings-angel.png',

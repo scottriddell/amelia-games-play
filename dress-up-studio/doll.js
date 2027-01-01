@@ -200,6 +200,7 @@
     ctx.bottom = fab('bottomColor', dress ? null : 'bottomPattern', 'pb');
     ctx.dress = fab('dressColor', dress ? 'dressPattern' : null, 'pd');
     ctx.shoe = fab('shoeColor'); ctx.hat = fab('hatColor'); ctx.bling = fab('bling');
+    for (const key of SPARKLE) ctx[key] = fab(key + 'Color');
     const wing = byId(WING_COLORS, s.wingColor);
     ctx.wing = { c: wing.c, grad: wing.grad, dark: shade(wing.c, 0.16), light: tint(wing.c, 0.5) };
     if (s.wings !== 'none' && s.wingPattern !== 'plain') {
@@ -238,10 +239,10 @@
     ['long', 'Long'], ['wavy', 'Wavy'], ['bob', 'Bob'], ['pigtails', 'Pigtails'],
     ['ponytail', 'Ponytail'], ['buns', 'Space buns'], ['plaits', 'Plaits'], ['curly', 'Curly'],
     ['side-plait', 'Side plait'], ['mermaid', 'Mermaid'], ['ringlets', 'Ringlets'], ['half-up', 'Half up'],
-    ['ballet-bun', 'Ballet bun'], ['puffs', 'Puffs'], ['beads', 'Beads'], ['short', 'Short'],
+    ['ballet-bun', 'Ballet bun'], ['puffs', 'Puffs'], ['beads', 'Beads'], ['short', 'Short'], ['crop', 'Crop'],
   ]);
   // The newer styles are lists of shapes: behind her head, then in front of her shoulders. Lines are the strands
-  // drawn when there is no painting. Ties and beads take the sparkle colour and always go on top.
+  // drawn when there is no painting. Ties and beads use their own colour and always go on top.
   const chain = (n, at) => Array.from({ length: n }, (_, i) => at(i, i / (n - 1)));
   const drop = (n, x, y, step, rx, ry, sway = 0) => chain(n, i => [r1(x + (i % 2 ? sway : -sway)), r1(y + i * step), rx, ry]);
   const lumps = spots => spots.map(([x, y, rx, ry]) => ell(x, y, rx, ry));
@@ -292,6 +293,10 @@
       backTies: k => both(BEADED.map(spots => beadEnd(spots, k)).join('')),
       locks: [...pair(LOCK.wisp), ...lumps(BEADED_LOCK).flatMap(pair)], lockLines: pair(dips(BEADED_LOCK)).join(' '),
       frontTies: k => both(beadEnd(BEADED_LOCK, k)),
+    },
+    crop: {
+      back: ['M200 49 C140 49 108 93 117 157 C119 176 132 186 140 192 L260 192 C268 186 281 176 283 157 C292 93 260 49 200 49 Z'],
+      locks: pair('M119 126 C116 139 120 151 133 163 C131 151 139 140 142 117 Z'),
     },
     short: {
       back: ['M200 51 C134 51 105 98 110 150 C110 170 106 184 96 194 C107 198 117 195 124 189 C122 201 117 210 109 217 C124 220 138 213 145 201 L255 201 C262 213 276 220 291 217 C283 210 278 201 276 189 C283 195 293 198 304 194 C294 184 290 170 290 150 C295 98 266 51 200 51 Z'],
@@ -386,7 +391,7 @@
 
   /* ---------- face ---------- */
   const EYES = list([['sparkle', 'Sparkle'], ['star', 'Star'], ['heart', 'Heart'], ['happy', 'Happy'], ['wink', 'Wink'], ['sleepy', 'Sleepy'],
-    ['lashes', 'Long lashes'], ['snow', 'Snowflake'], ['flower', 'Flower'], ['galaxy', 'Galaxy'], ['kitty', 'Kitty'], ['wow', 'Wow']]);
+    ['lashes', 'Long lashes'], ['snow', 'Snowflake'], ['flower', 'Flower'], ['galaxy', 'Galaxy'], ['kitty', 'Kitty'], ['wow', 'Wow'], ['bright', 'Bright']]);
   const MOUTHS = list([['smile', 'Smile'], ['grin', 'Big smile'], ['o', 'Ooh'], ['cat', 'Kitty'], ['tongue', 'Cheeky'], ['pout', 'Lipstick'],
     ['laugh', 'Laughing'], ['tooth', 'Wobbly tooth'], ['kiss', 'Kiss'], ['smirk', 'Sneaky'], ['bubble', 'Bubblegum'], ['fangs', 'Little fangs']]);
   const CHEEKS = list([['blush', 'Blush'], ['none', 'None'], ['freckles', 'Freckles'], ['hearts', 'Hearts'], ['stars', 'Stars'],
@@ -543,11 +548,26 @@
   const cuffs = (k, t0, t1, w) => union(pair(tube(t0, t1, w, w)), k.dark);
   const PUFF = ell(154, 290, 20, 17);
 
-  const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper']]);
+  const TOPS = list([['tee', 'T-shirt'], ['tank', 'Vest top'], ['blouse', 'Frilly top'], ['hoodie', 'Hoodie'], ['jumper', 'Jumper'], ['royal', 'Royal coat']]);
   function drawTop(ctx, id, k) {
     const fold = foldLines('top-' + id);
     let m = '';
-    if (id === 'tank') {
+    if (id === 'royal') {
+      m += union([TEE].concat(sleeves(0.95, 32, 25)), k.c, { over: k.over });
+      m += cuffs(k, 0.86, 0.96, 27);
+      const braid = d => L(d, '#885436', 5) + L(d, '#FFD573', 3) + L(d, '#FFF5B9', 1);
+      m += both(braid('M126 410 L149 414') + braid('M128 402 L151 406'));
+      m += P('M182 250 Q200 257 218 250 L218 265 Q200 279 182 265 Z', k.dark, { w: 2 });
+      m += braid('M183 252 Q200 259 217 252') + braid('M200 273 L200 412');
+      m += both(P('M141 281 Q147 265 175 261 L175 274 Q156 277 145 286 Z', GOLD, { w: 1.6 }) +
+        braid('M143 278 Q151 268 174 265') + L('M148 284 L149 290 M154 281 L155 287 M160 278 L161 284 M166 276 L167 282', GOLD, 3));
+      for (const y of [293, 316, 339, 362]) {
+        m += braid(`M181 ${y} Q200 ${y + 7} 219 ${y}`) +
+          both(C(181, y, 4.4, '#F7C55A', { stroke: '#805134', w: 1.3 }) + C(180, y - 1, 1.8, '#FFF7C0'));
+      }
+      m += P('M163 379 Q200 384 237 379 L240 392 Q200 398 160 392 Z', k.dark, { w: 2 }) +
+        P('M189 380 L211 380 L211 395 L189 395 Z', GOLD, { w: 1.6 }) + F(star(200, 388, 6, 3), '#FFF6CA');
+    } else if (id === 'tank') {
       m += union([TANK], k.c, { over: k.over });
       m += fold('M186 262 C190 278 210 278 214 262', k.dark, 2, 0.6);
     } else if (id === 'blouse') {
@@ -771,7 +791,20 @@
   }
   function drawHat(ctx, id, k) {
     if (PAINT['hat-' + id]) {
-      if (!HOOPS.has(id)) return tinted('hat-' + id, k.c);
+      const wear = (position, piece) => `<g transform="${position}">${piece}</g>`;
+      if (!HOOPS.has(id)) {
+        const painted = tinted('hat-' + id, k.c);
+        if (id === 'beanie') return wear('translate(200 0) scale(1.19 .88) translate(-200 0)', painted);
+        if (id === 'sunhat') return wear('translate(200 0) scale(1.1 .96) translate(-200 0)', painted);
+        if (id === 'bow') return wear('translate(243 86) rotate(22) scale(.77) translate(-200 -70)', painted);
+        // The original paintings show the empty opening. Tuck the back rim behind the hair.
+        const crown = id === 'crown';
+        const edge = crown ? 'M140 0 H260 V86 Q200 68 140 86 Z' : 'M110 0 H290 V117 Q200 108 110 117 Z';
+        ctx.defs.push(`<clipPath id="${ctx.uid}-rim"><path d="${edge}"/></clipPath>`);
+        const front = `<g clip-path="url(#${ctx.uid}-rim)">${painted}</g>`;
+        const lift = ctx.s.hair === 'curly' ? -12 : 0;
+        return wear(crown ? `translate(0 ${5 + lift})` : `translate(0 ${-6 + lift})`, front);
+      }
       // The ends of a headband fade away under her hair, in the picture and in the colour below it.
       const fill = ctx.uid + '-hoop';
       ctx.defs.push(`<linearGradient id="${fill}" gradientUnits="userSpaceOnUse" x1="0" y1="116" x2="0" y2="138">` +
@@ -852,9 +885,11 @@
   const WING_COLORS = FABRICS.concat(HAIR_COLORS.filter(c => c.grad));
   const SHEER = { fairy: 0.84, dragonfly: 0.8, ice: 0.86 };  // wings you can see a little way through
   const PETS = list([['none', 'None'], ['kitten', 'Kitten'], ['puppy', 'Puppy'], ['bunny', 'Bunny'], ['fox', 'Fox cub'],
-    ['penguin', 'Penguin'], ['polar-bear', 'Polar bear'], ['unicorn', 'Unicorn'], ['dragon', 'Dragon']]);
+    ['penguin', 'Penguin'], ['polar-bear', 'Polar bear'], ['unicorn', 'Unicorn'], ['dragon', 'Dragon'],
+    ['hamster', 'Hamster'], ['hamster-kitty', 'Hamster kitty'], ['polar-cub', 'Polar bear cub']]);
   // "Natural" gives each pet its own coat; the rest are the same for every pet.
-  const PET_COATS = { kitten: '#F0A868', puppy: '#B98258', bunny: '#B9AFB4', fox: '#EC8648', penguin: '#5E7196', 'polar-bear': '#F6F1EA', unicorn: '#F3D3EA', dragon: '#86CF9A' };
+  const PET_COATS = { kitten: '#F0A868', puppy: '#B98258', bunny: '#B9AFB4', fox: '#EC8648', penguin: '#5E7196', 'polar-bear': '#F6F1EA', unicorn: '#F3D3EA', dragon: '#86CF9A',
+    hamster: '#F4B467', 'hamster-kitty': '#D09770', 'polar-cub': '#F0F8FF' };
   const PET_COLORS = list([
     ['natural', 'Natural', '#F0A868', { swatch: 'conic-gradient(#F0A868 0 33%, #FBF8F5 0 66%, #9A6A48 0)' }],
     ['cream', 'Cream', '#F5E2C4'], ['ginger', 'Ginger', '#EE9A54'], ['brown', 'Brown', '#9A6A48'], ['grey', 'Grey', '#A6A4B2'],
@@ -926,7 +961,7 @@
   }
   function drawBracelet(ctx, id, k) {
     if (PAINT['bracelet-' + id]) {
-      const { top, dress, outfit } = ctx.s, sleeve = outfit === 'dress' ? dress === 'skater' : top === 'hoodie' || top === 'jumper';
+      const { top, dress, outfit } = ctx.s, sleeve = outfit === 'dress' ? dress === 'skater' : ['hoodie', 'jumper', 'royal'].includes(top);
       const m = tinted('bracelet-' + id, k.c);
       // A long sleeve is wider than her wrist, so the bracelet goes round the cuff.
       return sleeve ? `<g transform="translate(264 420) scale(1.22) translate(-264 -420)">${m}</g>` : m;
@@ -977,11 +1012,18 @@
     return '';
   }
   function drawCarry(ctx, id, k) {
-    const hand = union([HAND], ctx.skin, { stroke: ctx.skinLine });
+    const hand = union([HAND], ctx.skin, { stroke: ctx.skinLine }) +
+      L('M124 440 C124 446 127 450 131 451', ctx.skinLine, 1.6, 0.6);
     if (PAINT['carry-' + id]) {
-      return id === 'balloon'
-        ? tinted('carry-balloon', k.c) + `<g transform="${MIRROR}">${hand}</g>`
-        : tinted('carry-' + id, k.c) + hand;
+      // Move a point on the handle (or string) to the palm, then draw fingers over it.
+      const grip = {
+        wand: 'translate(131 442) scale(-1 1) translate(-94 -459)',
+        balloon: 'translate(269 442) rotate(21) scale(.93) translate(-307 -425)',
+        bag: 'translate(0 34)',
+        'straw-bag': 'translate(0 33)',
+      };
+      return `<g transform="${grip[id]}">${tinted('carry-' + id, k.c)}</g>` +
+        (id === 'balloon' ? `<g transform="${MIRROR}">${hand}</g>` : hand);
     }
     if (id === 'bag') return L('M116 456 C114 424 148 424 146 456', LINE, 7) + L('M116 456 C114 424 148 424 146 456', k.dark, 4) + hand +
       P('M104 452 L158 452 L162 496 C162 500 159 502 155 502 L107 502 C103 502 100 500 100 496 Z', k.c) +
@@ -1167,7 +1209,26 @@
   };
 
   /* ---------- catalogue & rules ---------- */
+  const SPARKLE = ['necklace', 'bracelet', 'glasses', 'earrings', 'carry'];
+  const ROYAL = {
+    prince: {
+      hair: 'crop', fringe: 'side', eyes: 'bright', mouth: 'grin', cheeks: 'freckles', lips: 'natural',
+      outfit: 'separates', top: 'royal', topColor: 'blue', topPattern: 'plain', bottom: 'jeans',
+      bottomColor: 'black', bottomPattern: 'plain', shoes: 'boots', shoeColor: 'black', hat: 'crown', hatColor: 'red',
+    },
+    princess: {
+      hair: 'long', fringe: 'bangs', eyes: 'sparkle', mouth: 'smile', cheeks: 'blush', lips: 'natural',
+      outfit: 'dress', dress: 'princess', dressColor: 'lilac', dressPattern: 'plain',
+      shoes: 'maryjanes', shoeColor: 'rose', hat: 'tiara', hatColor: 'rose',
+    },
+  };
+  ROYAL['ice-prince'] = { ...ROYAL.prince, fringe: 'bangs', cheeks: 'snowflakes', topColor: 'white', topPattern: 'snowflakes',
+    bottomColor: 'blue', shoes: 'ice-boots', hat: 'ice-tiara', hatColor: 'sky' };
+  ROYAL['ice-princess'] = { ...ROYAL.princess, hair: 'side-plait', fringe: 'side', eyes: 'snow', dress: 'ice',
+    shoes: 'ice-boots', hat: 'ice-band', hatColor: 'sky' };
   const LISTS = {
+    royal: list([['princess', 'Princess'], ['prince', 'Prince'], ['ice-princess', 'Ice princess'], ['ice-prince', 'Ice prince']]),
+    glassesColor: FABRICS, necklaceColor: FABRICS, earringsColor: FABRICS, braceletColor: FABRICS, carryColor: FABRICS,
     skin: SKINS, eyes: EYES, eyeColor: EYE_COLORS, mouth: MOUTHS, lips: LIPS, cheeks: CHEEKS,
     hair: HAIRS, fringe: FRINGES, hairColor: HAIR_COLORS,
     top: TOPS, topColor: FABRICS, topPattern: PATTERNS,
@@ -1178,6 +1239,8 @@
     wings: WINGS, wingColor: WING_COLORS, wingPattern: PATTERNS, pet: PETS, petColor: PET_COLORS, scene: SCENES,
   };
   const DEFAULT = {
+    royal: 'princess',
+    glassesColor: 'rose', necklaceColor: 'rose', earringsColor: 'rose', braceletColor: 'rose', carryColor: 'rose',
     v: 1, skin: 'peach', eyes: 'sparkle', eyeColor: 'brown', mouth: 'smile', lips: 'natural', cheeks: 'blush',
     hair: 'long', fringe: 'bangs', hairColor: 'brown',
     top: 'blouse', topColor: 'pink', topPattern: 'plain', bottom: 'tutu', bottomColor: 'lilac', bottomPattern: 'plain',
@@ -1188,12 +1251,13 @@
   };
   // Tile crops (x y w h in the doll frame) so each wardrobe tile shows the part that changes.
   const VIEWS = {
+    royal: '22 -16 356 450',
     eyes: '136 128 128 80', mouth: '170 184 60 44', cheeks: '128 140 144 90',
     hair: '56 -4 288 400', fringe: '106 44 188 150',
     top: '96 236 208 200', bottom: '96 352 208 320', dress: '66 236 268 436',
-    shoes: '146 550 108 128', hat: '76 -14 248 200',
+    shoes: '146 550 108 128', hat: '64 -34 272 232',
     glasses: '114 128 172 88', necklace: '146 226 108 92', bracelet: '239 403 49 49', earrings: '100 136 200 96',
-    carry: '40 200 320 320', wings: '0 130 400 380', pet: '252 540 134 154', scene: '-200 -40 800 800',
+    carry: '20 210 360 350', wings: '0 130 400 380', pet: '252 540 134 154', scene: '-200 -40 800 800',
   };
   const isDressKey = k => k === 'dress' || k === 'dressColor' || k === 'dressPattern';
   const isSeparatesKey = k => /^(top|bottom)(Color|Pattern)?$/.test(k);
@@ -1204,6 +1268,8 @@
     const d = defaultLook();
     if (!raw || typeof raw !== 'object') return d;
     for (const key of Object.keys(LISTS)) if (valid(key, raw[key])) d[key] = raw[key];
+    // Old looks used one colour for the whole Sparkle drawer and hair ties.
+    for (const key of SPARKLE) if (!valid(key + 'Color', raw[key + 'Color'])) d[key + 'Color'] = d.bling;
     d.outfit = raw.outfit === 'dress' ? 'dress' : 'separates';
     return d;
   }
@@ -1211,6 +1277,7 @@
     const next = normalise(look);
     if (!valid(key, val)) return next;
     next[key] = val;
+    if (key === 'royal') Object.assign(next, ROYAL[val]);
     if (isDressKey(key)) next.outfit = 'dress';
     else if (isSeparatesKey(key)) next.outfit = 'separates';
     return next;
@@ -1219,6 +1286,7 @@
   function isWorn(look, key, val) {
     const s = normalise(look);
     if (s[key] !== val) return false;
+    if (key === 'royal') return Object.entries(ROYAL[val]).every(([k, v]) => s[k] === v);
     if (key === 'dress') return s.outfit === 'dress';
     if (key === 'top' || key === 'bottom') return s.outfit === 'separates';
     return true;
@@ -1234,15 +1302,17 @@
     const maybe = (p, arr) => (rnd() < p ? pick(real(arr)) : 'none');
     const th = THEMES[Math.floor(rnd() * THEMES.length)];
     const pat = () => (rnd() < 0.6 ? 'plain' : pick(PATTERNS));
+    const prince = base.royal.endsWith('prince');
     return normalise({
-      skin: base.skin, eyes: pick(EYES), eyeColor: base.eyeColor, mouth: pick(MOUTHS), lips: pick(LIPS), cheeks: pick(CHEEKS),
-      hair: pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
+      royal: base.royal, skin: base.skin, eyes: pick(EYES), eyeColor: base.eyeColor, mouth: pick(MOUTHS), lips: pick(LIPS), cheeks: pick(CHEEKS),
+      hair: prince ? 'crop' : pick(HAIRS), fringe: pick(FRINGES), hairColor: rnd() < 0.5 ? base.hairColor : pick(HAIR_COLORS),
       top: pick(TOPS), topColor: th[0], topPattern: pat(), bottom: pick(BOTTOMS), bottomColor: th[1], bottomPattern: rnd() < 0.8 ? 'plain' : pick(PATTERNS),
-      dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: rnd() < 0.45 ? 'dress' : 'separates',
+      dress: pick(DRESSES), dressColor: th[0], dressPattern: pat(), outfit: !prince && rnd() < 0.45 ? 'dress' : 'separates',
       shoes: pick(real(SHOES)), shoeColor: th[2], hat: maybe(0.55, HATS), hatColor: th[2],
       glasses: maybe(0.25, GLASSES), necklace: maybe(0.4, NECKLACES), earrings: maybe(0.4, EARRINGS), carry: maybe(0.35, CARRY),
       bling: th[0], wings: maybe(0.3, WINGS), wingColor: th[2], wingPattern: pat(), scene: pick(SCENES), bracelet: maybe(0.4, BRACELETS),
       pet: maybe(0.35, PETS), petColor: rnd() < 0.6 ? 'natural' : pick(PET_COLORS),
+      ...(prince ? { top: 'royal', bottom: rnd() < 0.7 ? 'jeans' : 'shorts', hat: ROYAL[base.royal].hat } : {}),
     });
   }
 
@@ -1278,7 +1348,7 @@
   }
   // Draw order, back to front. Each name is one layer that hand-made art can replace later.
   const LAYERS = ['shadow', 'wings', 'backHair', 'legs', 'shoes', 'torso', 'lower', 'forearms', 'upper', 'hands',
-    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'carry', 'bracelet', 'pet'];
+    'necklace', 'head', 'face', 'frontHair', 'earrings', 'glasses', 'hat', 'bracelet', 'carry', 'pet'];
   // The doll alone (no scene), in the 400 x 720 frame. uid keeps gradient/pattern ids unique per <svg>.
   // opts.hide: layer names to leave out (the art template tool uses this for a bald, blank-faced doll).
   function renderDoll(look, uid, opts) {
@@ -1289,7 +1359,14 @@
     const draw = {
       shadow: () => E(200, 672, 62, 9, '#2A1B33', { op: 0.13 }),
       wings: () => drawWings(ctx, s.wings, ctx.wing),
-      backHair: () => backHair(ctx),
+      backHair: () => {
+        const hair = backHair(ctx);
+        if (hide.has('hat') || !['beanie', 'sunhat'].includes(s.hat) || !['buns', 'curly'].includes(s.hair)) return hair;
+        // Cover just the top of high buns and curls. Leave the sides and lengths visible.
+        const edge = s.hat === 'beanie' ? 'M93 93 Q200 38 307 93' : 'M70 82 Q200 42 330 82';
+        ctx.defs.push(`<clipPath id="${ctx.uid}-tuck"><path d="${edge} L360 155 V720 H40 V155 Z"/></clipPath>`);
+        return `<g clip-path="url(#${ctx.uid}-tuck)">${hair}</g>`;
+      },
       legs: () => {
         const m = bodySkin(ctx) + paintLayer('body-legs');
         if (!FEET_HIDDEN.has(s.shoes)) return m;
@@ -1305,15 +1382,15 @@
       upper: () => (dress ? garment(`dress-${s.dress}-top`, dressTop(ctx, s.dress, ctx.dress), ctx.dress)
         : garment('top-' + s.top, drawTop(ctx, s.top, ctx.top), ctx.top)),
       hands: () => hands(ctx) + paintLayer('body-hands'),
-      necklace: () => drawNecklace(ctx, s.necklace, ctx.bling),
+      necklace: () => drawNecklace(ctx, s.necklace, ctx.necklace),
       head: () => head(ctx) + paintLayer('body-head'),
       face: () => face(ctx, opts && opts.facePart),
       frontHair: () => frontHair(ctx, opts && opts.frontPart),
-      earrings: () => drawEarrings(ctx, s.earrings, ctx.bling),
-      glasses: () => drawGlasses(ctx, s.glasses, ctx.bling),
+      earrings: () => drawEarrings(ctx, s.earrings, ctx.earrings),
+      glasses: () => drawGlasses(ctx, s.glasses, ctx.glasses),
       hat: () => drawHat(ctx, s.hat, ctx.hat),
-      carry: () => drawCarry(ctx, s.carry, ctx.bling),
-      bracelet: () => drawBracelet(ctx, s.bracelet, ctx.bling),
+      carry: () => drawCarry(ctx, s.carry, ctx.carry),
+      bracelet: () => drawBracelet(ctx, s.bracelet, ctx.bracelet),
       pet: () => drawPet(ctx, s.pet, ctx.pet),
     };
     const parts = LAYERS.filter(n => !hide.has(n)).map(n => draw[n]());

@@ -61,8 +61,19 @@
       g.save();
       g.beginPath(); g.rect(EDGE, EDGE, wide, high); g.clip();
       g.setTransform(SCALE, 0, 0, SCALE, EDGE - x * SCALE, EDGE - y * SCALE);
-      const cut = el.closest('[clip-path]'), hole = cut && svg.querySelector(cut.getAttribute('clip-path').slice(4, -1) + ' rect');
-      if (hole) { g.beginPath(); g.rect(...['x', 'y', 'width', 'height'].map(k => parseFloat(hole.getAttribute(k)))); g.clip(); }
+      const cut = el.closest('[clip-path]');
+      if (cut) {
+        const hole = svg.querySelector(cut.getAttribute('clip-path').slice(4, -1)).firstElementChild;
+        const atCut = placeOf(cut, svg);
+        g.transform(atCut.a, atCut.b, atCut.c, atCut.d, atCut.e, atCut.f);
+        if (hole.localName === 'path') g.clip(new Path2D(hole.getAttribute('d')));
+        else {
+          g.beginPath();
+          g.rect(...['x', 'y', 'width', 'height'].map(k => parseFloat(hole.getAttribute(k))));
+          g.clip();
+        }
+        g.setTransform(SCALE, 0, 0, SCALE, EDGE - x * SCALE, EDGE - y * SCALE);
+      }
       const m = placeOf(el, svg);
       g.transform(m.a, m.b, m.c, m.d, m.e, m.f);
       if (el.hasAttribute('opacity')) g.globalAlpha = at('opacity');

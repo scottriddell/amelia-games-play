@@ -75,13 +75,17 @@
     { id: 'show', icon: line('<path d="M2.5 5.5h19v14h-19zM3 6l9 7.5L21 6"/><path d="M12 17.8c-1.9-1.7-3.9-3-3.9-5a2.1 2.1 0 0 1 3.9-1.1 2.1 2.1 0 0 1 3.9 1.1c0 2-2 3.3-3.9 5Z" fill="#EC5F9E" stroke="none"/>'), label: 'Show', kinds: [
       { shelf: [tiles('scene', 'Pick an invitation', { ids: DU.INVITATIONS, view: '-30 24 460 670', invitations: true }), { type: 'picnic', label: 'Picnic outfit' }] }] },
     { id: 'me', icon: art('92 38 216 212', ['backHair', 'frontHair', ...HEAD], { hair: 'buns' }), label: 'Me', kinds: [
+      { label: 'Doll', pic: art('100 -6 200 246', ['backHair', 'frontHair', ...HEAD, 'hat'], DU.apply({}, 'royal', 'prince')), shelf: [tiles('royal', 'Pick a look')] },
       { label: 'Eyes', pic: art('122 138 156 58', HEAD, { cheeks: 'none', eyeColor: 'blue' }), shelf: [tiles('eyes')], dock: [swatches('eyeColor', 'Eye colour')] },
       { label: 'Mouth', pic: art('156 187 88 33', HEAD, { mouth: 'grin', lips: 'red' }), shelf: [tiles('mouth')], dock: [swatches('lips', 'Lips')] },
       { label: 'Cheeks', pic: art('122 172 156 58', HEAD, { cheeks: 'hearts' }), shelf: [tiles('cheeks')] },
       { label: 'Skin', pic: art('150 244 100 37', ['torso', 'head'], {}), shelf: [swatches('skin', 'Skin')] }] },
     { id: 'hair', icon: art('86 40 228 226', ['backHair', 'frontHair'], { hair: 'bob', hairColor: 'auburn' }), label: 'Hair', kinds: [
       { label: 'Style', pic: art('40 40 320 330', ['backHair', 'frontHair'], { hair: 'pigtails', hairColor: 'auburn' }), shelf: [tiles('hair')], dock: [swatches('hairColor', 'Hair colour')] },
-      { label: 'Fringe', pic: art('110 52 180 104', ['head', 'frontHair'], { hair: 'bob', fringe: 'side', hairColor: 'auburn' }), shelf: [tiles('fringe')], dock: [swatches('hairColor', 'Hair colour')] }] },
+      { label: 'Fringe', pic: art('110 52 180 104', ['head', 'frontHair'], { hair: 'bob', fringe: 'side', hairColor: 'auburn' }), shelf: [tiles('fringe')], dock: [swatches('hairColor', 'Hair colour')] },
+      { label: 'Hair ties', pic: art('95 90 210 100', ['backHair', ...HEAD, 'frontHair'], { hair: 'pigtails' }),
+        shelf: [tiles('hair', '', { ids: ['pigtails', 'ponytail', 'plaits', 'side-plait', 'half-up', 'ballet-bun', 'puffs', 'beads'], view: '36 0 328 440' })],
+        dock: [swatches('bling', 'Hair ties and beads')] }] },
     { id: 'tops', icon: art('126 250 148 160', ['upper'], { top: 'blouse', topColor: 'pink' }), label: 'Tops', kinds: [
       { shelf: [tiles('top')], dock: [swatches('topColor', 'Colour'), patterns('topPattern', 'topColor', 'Pattern')] }] },
     { id: 'bottoms', icon: art('126 366 148 270', ['lower'], { bottom: 'jeans', bottomColor: 'denim' }), label: 'Bottoms', kinds: [
@@ -93,13 +97,13 @@
       { label: 'Tiaras', pic: art('116 2 168 128', ['hat'], { hat: 'ice-tiara', hatColor: 'sky' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.tiaras })], dock: [swatches('hatColor', 'Colour')] },
       { label: 'Bands', pic: art('108 26 184 116', ['hat'], { hat: 'headband', hatColor: 'pink' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.bands })], dock: [swatches('hatColor', 'Colour')] },
       { label: 'Ears', pic: art('108 0 184 140', ['hat'], { hat: 'cat', hatColor: 'lilac' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.ears })], dock: [swatches('hatColor', 'Colour')] },
-      { label: 'Hats', pic: art('80 -10 240 140', ['hat'], { hat: 'sunhat', hatColor: 'red' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.hats })], dock: [swatches('hatColor', 'Colour')] }] },
+      { label: 'Hats', pic: art('65 -10 270 140', ['hat'], { hat: 'sunhat', hatColor: 'red' }), shelf: [tiles('hat', '', { ids: DU.HAT_GROUPS.hats })], dock: [swatches('hatColor', 'Colour')] }] },
     { id: 'sparkle', icon: art('172 252 56 62', ['necklace'], { necklace: 'gem', bling: 'blue' }), label: 'Sparkle', kinds: [
-      { label: 'Necklace', pic: art('172 252 56 48', ['necklace'], { necklace: 'pearls', bling: 'pink' }), shelf: [tiles('necklace')], dock: [swatches('bling', 'Sparkle colour')] },
-      { label: 'Bracelet', pic: art('248 410 32 28', ['bracelet'], { bracelet: 'charm', bling: 'red' }), shelf: [tiles('bracelet')], dock: [swatches('bling', 'Sparkle colour')] },
-      { label: 'Glasses', pic: art('134 138 132 62', ['glasses'], { glasses: 'hearts', bling: 'rose' }), shelf: [tiles('glasses')], dock: [swatches('bling', 'Sparkle colour')] },
-      { label: 'Earrings', pic: art('108 178 32 30', ['earrings'], { earrings: 'stars', bling: 'gold' }), shelf: [tiles('earrings')], dock: [swatches('bling', 'Sparkle colour')] },
-      { label: 'Hold', pic: art('82 402 100 118', ['carry'], { carry: 'bag', bling: 'purple' }), shelf: [tiles('carry')], dock: [swatches('bling', 'Sparkle colour')] }] },
+      { label: 'Necklace', pic: art('172 252 56 48', ['necklace'], { necklace: 'pearls', bling: 'pink' }), shelf: [tiles('necklace')], dock: [swatches('necklaceColor', 'Necklace colour')] },
+      { label: 'Bracelet', pic: art('248 410 32 28', ['bracelet'], { bracelet: 'charm', bling: 'red' }), shelf: [tiles('bracelet')], dock: [swatches('braceletColor', 'Bracelet colour')] },
+      { label: 'Glasses', pic: art('134 138 132 62', ['glasses'], { glasses: 'hearts', bling: 'rose' }), shelf: [tiles('glasses')], dock: [swatches('glassesColor', 'Glasses colour')] },
+      { label: 'Earrings', pic: art('108 178 32 30', ['earrings'], { earrings: 'stars', bling: 'gold' }), shelf: [tiles('earrings')], dock: [swatches('earringsColor', 'Earrings colour')] },
+      { label: 'Hold', pic: art('82 434 100 122', ['carry'], { carry: 'bag', bling: 'purple' }), shelf: [tiles('carry')], dock: [swatches('carryColor', 'Hold colour')] }] },
     { id: 'wings', icon: art('24 178 352 280', ['wings'], { wings: 'butterfly', wingColor: 'candy' }), label: 'Wings', kinds: [
       { shelf: [tiles('wings')], dock: [swatches('wingColor', 'Colour'), patterns('wingPattern', 'wingColor', 'Pattern')] }] },
     { id: 'pets', icon: art('258 548 122 144', ['pet'], { pet: 'kitten' }), label: 'Pets', kinds: [{ shelf: [tiles('pet')], dock: [swatches('petColor', 'Colour')] }] },
@@ -110,7 +114,7 @@
   // Items you can take off again by tapping them twice.
   const OPTIONAL = new Set(['hat', 'glasses', 'necklace', 'bracelet', 'earrings', 'carry', 'wings', 'pet']);
   const SEND = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.5M7.5 8 12 3.5 16.5 8M7 11.5H5v9h14v-9h-2"/></svg>';
-  let tab = 'hair', live = [];
+  let tab = 'me', live = [];
   const kindOpen = {};  // which chip each drawer was left on
 
   const nameOf = (key, id) => (DU.LISTS[key].find(x => x.id === id) || {}).name || id;
@@ -201,6 +205,7 @@
     const hide = { shoes: ['lower', 'upper'], pet: ['shadow'] }[sec.key] || [];  // or a long gown would cover every pair
     const items = DU.LISTS[sec.key].filter(item => !sec.ids || sec.ids.includes(item.id));
     const grid = document.createElement('div'); grid.className = 'tiles' + (items.length > 3 && items.length < 9 ? ' few' : '');
+    if (sec.key === 'royal') grid.classList.add('royal');
     for (const item of items) {
       const alone = sec.key === 'pet' && item.id === 'none';  // no pet: just her own two feet
       const b = button('tile', item.name), pic = svg(alone ? '133 532 134 154' : view), word = document.createElement('span');
