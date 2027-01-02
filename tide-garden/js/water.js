@@ -9,6 +9,8 @@
   const LIGHTNET = `
     float lightnet(vec2 p,float t){ p=mod(p*1.15,6.28318)-250.; vec2 i=p; float c=1.; for(int n=0;n<4;n++){ float k=t*(1.-3.5/float(n+1)); i=p+vec2(cos(k-i.x)+sin(k+i.y),sin(k-i.y)+cos(k+i.x)); c+=1./length(vec2(p.x/(sin(i.x+k)/.005),p.y/(cos(i.y+k)/.005))); }
       c=1.17-pow(c/4.,1.4); return pow(abs(c),8.); }`;
+  /* How far past the stone edge a spot is. Below zero is open water. */
+  const SHOREWARD = 'uniform vec4 uBank; float shoreward(vec2 w){ return max(abs(w.x)-(uBank.x+uBank.y*w.y),max(uBank.z-w.y,w.y-uBank.w)); }';
   /* How a koi bends: still at the nose, more and more towards the tail. aSwim: where it is in its stroke, how hard, how much it's turning. */
   const BEND = `
     attribute vec4 aSwim; float bend(float z){ float u=clamp((.7-z)/2.1,0.,1.2); return aSwim.y*(pow(u,1.6)*.40*sin(aSwim.x-u*3.3)+(1.-u)*.03*sin(aSwim.x+.6))+aSwim.z*(u*u*.62-.06); }`;
@@ -42,7 +44,7 @@
     constructor(view, count) {
       this.view = view; this.r = view.r; this.count = count; const { look, scene } = view;
       this.rip = new Ripples(view.r, { w: RW, h: RH, wide: WIDE, tall: TALL, near: NEAR, ratio: (TALL / WIDE).toFixed(4), keep: .991, batch: 6 });
-      this.u = { ...look, uTime: { value: 0 }, uRip: this.rip.out, uUnder: { value: null }, uRes: { value: new T.Vector2() }, uWhirl: { value: new T.Vector4() }, uPads: { value: Array.from({ length: PADS }, () => new T.Vector3(0, 0, 0)) }, uLamp: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, uRain: { value: 0 }, uBolt: { value: new T.Vector3(0, 0, 0) }, uBow: { value: 0 } };
+      this.u = { ...look, uTime: { value: 0 }, uRip: this.rip.out, uUnder: { value: null }, uRes: { value: new T.Vector2() }, uWhirl: { value: new T.Vector4() }, uPads: { value: Array.from({ length: PADS }, () => new T.Vector3(0, 0, 0)) }, uLamp: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, uRain: { value: 0 }, uBolt: { value: new T.Vector3(0, 0, 0) }, uBow: { value: 0 }, uBank: { value: new T.Vector4(99, 0, -99, 99) } };
       this.group = new T.Group(); this.group.visible = false; scene.add(this.group); this.makeBed(); this.makeKoi(); this.makeSurface(); this.makeRain(); this.makeDrops();
       for (const o of scene.children) if (o.isLight) o.layers.enable(1);
     }
@@ -50,7 +52,7 @@
 
     makeBed() {
       const m = new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'varying vec3 vP; void main(){ vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
-        fragmentShader: `varying vec3 vP; uniform vec3 uShallow,uDeep,uSunCol,uSunDir,uAmb; uniform float uTime,uGloom,uNight,uFlash; uniform vec3 uPads[${PADS}]; uniform vec4 uLamp[4]; ${NOISE} ${LIGHTNET}
+        fragmentShader: `varying vec3 vP; uniform vec3 uShallow,uDeep,uSunCol,uSunDir,uAmb; uniform float uTime,uGloom,uNight,uFlash; uniform vec3 uPads[${PADS}]; uniform vec4 uLamp[4]; ${SHOREWARD} ${NOISE} ${LIGHTNET}
           /* rounded pebbles: how near the middle of one we are, which one it is, and which way its middle lies */
           vec4 pebble(vec2 p){ vec2 i=floor(p),f=fract(p),at=vec2(0.); float a=9.,b=9.,id=0.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(float(x),float(y)); vec2 o=g+.15+.7*vec2(hash(i+g),hash(i+g+51.))-f; float d=dot(o,o); if(d<a){ b=a; a=d; at=o; id=hash(i+g+7.); } else if(d<b) b=d; } return vec4(sqrt(b)-sqrt(a),id,at); }
           /* river stones: slate, sand, moss and the odd pale one */
@@ -64,6 +66,7 @@
             c=mix(c,uDeep*.62,smoothstep(.52,.76,fbm(w*.21+20.))*.55);
             float net=lightnet(w+mid*1.2,uTime*.42)*(.45+.75*big); vec2 slant=uSunDir.xz/max(uSunDir.y,.3)*${(-BED * .62).toFixed(2)};
             float shade=1.; for(int i=0;i<${PADS};i++){ float d=distance(w+slant,uPads[i].xy); shade*=1.-.55*step(.01,uPads[i].z)*(1.-smoothstep(uPads[i].z*.55,uPads[i].z*1.3,d)); }
+            shade*=1.-.6*smoothstep(-1.1,.5,shoreward(w+slant)+(mid-.5)*1.4); c*=1.-.35*smoothstep(-1.,.8,shoreward(w));
             vec3 col=c*(uAmb*(1.-.3*uGloom)+uSunCol*.55*shade); col+=uSunCol*mix(uShallow,vec3(1.),.35)*net*.95*shade*(1.-.75*uGloom)*(1.-.45*uNight);
             for(int i=0;i<4;i++){ vec2 d=w-uLamp[i].xz; col+=c*vec3(2.6,1.35,.5)*uLamp[i].w*exp(-dot(d,d)*.16)*.55; }
             col+=c*uFlash*vec3(1.,1.15,1.5)*1.1; gl_FragColor=vec4(col,1.); }` });
@@ -111,7 +114,7 @@
 
     makeSurface() {
       const m = new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'varying vec3 vP; void main(){ vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
-        fragmentShader: `varying vec3 vP; uniform sampler2D uRip,uUnder; uniform vec2 uRes; uniform vec3 uShallow,uDeep,uFoam,uSunCol,uSunDir,uAmb,uSky,uBack; uniform float uTime,uNight,uGloom,uFlash,uRain,uBow; uniform vec4 uWhirl,uLamp[4]; uniform vec3 uBolt; ${NOISE}
+        fragmentShader: `varying vec3 vP; uniform sampler2D uRip,uUnder; uniform vec2 uRes; uniform vec3 uShallow,uDeep,uFoam,uSunCol,uSunDir,uAmb,uSky,uBack; uniform float uTime,uNight,uGloom,uFlash,uRain,uBow; uniform vec4 uWhirl,uLamp[4]; uniform vec3 uBolt; ${SHOREWARD} ${NOISE}
           float zig(float y,float s){ return (noise(vec2(y*.42,s))-.5)*5.+(noise(vec2(y*1.5,s+9.))-.5)*1.7+(noise(vec2(y*4.,s+19.))-.5)*.5; }
           void main(){ vec2 w=vP.xz; float t=uTime;
             /* slope of the water here: slow swells everywhere, then the real ripples on top */
@@ -133,6 +136,8 @@
             vec3 h=normalize(v+uSunDir); col+=uSunCol*pow(clamp(dot(n,h),0.,1.),240.)*2.2*(1.-uGloom*.8);
             for(int i=0;i<4;i++){ vec3 d=vec3(uLamp[i].x,uLamp[i].y,uLamp[i].z)-vP; float l=length(d); vec3 hl=normalize(v+d/l); float k=uLamp[i].w; col+=vec3(1.,.62,.26)*k*(pow(clamp(dot(n,hl),0.,1.),150.)*1.5/(1.+l*.25)+.10*exp(-l*l*.22)); }
             col=mix(col,uFoam*(uAmb+uSunCol*.6),arms*.45);
+            /* dim where the water meets the stones */
+            col*=1.-.38*smoothstep(-.55,.25,shoreward(w));
             /* rain roughens the whole pond a little, so it turns paler and softer */
             col=mix(col,sky*(uAmb+uSunCol*.3)*1.1,uRain*.13);
             if(uBow>.01){ float q=(length(w+n.xz*7.-vec2(-1.,13.))-13.2)/2.6; vec3 hue=clamp(abs(mod((1.-q)*.78*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); col+=mix(hue,vec3(1.),.15)*smoothstep(0.,.22,q)*smoothstep(1.,.78,q)*uBow*.21*(.6+.4*cloud); }

@@ -28,12 +28,12 @@
       this.touch = matchMedia('(pointer: coarse)').matches; this.scale = Math.min(devicePixelRatio || 1, this.touch ? 1.45 : 1.75); if (this.touch) this.sun.shadow.mapSize.set(1536, 1536); this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.size();
     }
     makeFinish() {
-      const full = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy*2.,0.,1.); }', u = this.fu = { uPic: { value: null }, uGlowTex: { value: null }, uPx: { value: new T.Vector2() }, uDir: { value: new T.Vector2() }, uNight: this.look.uNight };
+      const full = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy*2.,0.,1.); }', u = this.fu = { uPic: { value: null }, uGlowTex: { value: null }, uPx: { value: new T.Vector2() }, uDir: { value: new T.Vector2() }, uNight: this.look.uNight, uSoft: { value: 1 } };
       const mat = (fs, tm) => new T.ShaderMaterial({ uniforms: u, vertexShader: full, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: !!tm });
       this.bright = mat('varying vec2 vUv; uniform sampler2D uPic; uniform vec2 uPx; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1),float(i>>1))*2.-1.; c+=min(texture2D(uPic,vUv+o*uPx*1.5).rgb,vec3(3.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.85,1.7,l),1.); }');
       this.blur = mat('varying vec2 vUv; uniform sampler2D uGlowTex; uniform vec2 uDir; void main(){ vec3 c=texture2D(uGlowTex,vUv).rgb*.2; float w[4]=float[4](.17,.12,.075,.035); for(int i=0;i<4;i++){ vec2 o=uDir*(float(i)*2.+1.5); c+=(texture2D(uGlowTex,vUv+o).rgb+texture2D(uGlowTex,vUv-o).rgb)*w[i]; } gl_FragColor=vec4(c,1.); }');
-      this.finish = mat(`varying vec2 vUv; uniform sampler2D uPic,uGlowTex; uniform vec2 uPx; uniform float uNight;
-        void main(){ float y=vUv.y; float b=max(smoothstep(.84,1.08,y)*.7,smoothstep(.15,-.06,y)*.9); vec3 c=texture2D(uPic,vUv).rgb;
+      this.finish = mat(`varying vec2 vUv; uniform sampler2D uPic,uGlowTex; uniform vec2 uPx; uniform float uNight,uSoft;
+        void main(){ float y=vUv.y; float b=max(smoothstep(.84,1.08,y)*.7,smoothstep(.15,-.06,y)*.9)*uSoft; vec3 c=texture2D(uPic,vUv).rgb;
           if(b>.01){ float n=1.; float a0=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283; for(int i=1;i<16;i++){ float r=sqrt(float(i)/16.)*b*9.,a=float(i)*2.39996+a0; c+=min(texture2D(uPic,vUv+vec2(cos(a),sin(a))*r*uPx).rgb,vec3(3.)); n+=1.; } c/=n; }
           c+=texture2D(uGlowTex,vUv).rgb*(.22+.35*uNight); vec2 q=vUv-.5; c*=1.-dot(q,q)*(.22+.34*uNight);
           gl_FragColor=vec4(c,1.);

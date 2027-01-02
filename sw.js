@@ -1,7 +1,7 @@
 // Keeps the home hub and its games working offline once opened.
 // Bump VERSION whenever hub files or banner art change.
 // Tide Garden's songs are left out on purpose (29 MB): they stream when online.
-const VERSION = 'amelias-hub-29';
+const VERSION = 'amelias-hub-30';
 const FILES = [
   './',
   'index.html',

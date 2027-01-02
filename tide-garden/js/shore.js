@@ -17,8 +17,11 @@
       this.time = 0; this.push = 0; this.fall = 0;
       this.calm = 0;   // 1 at the lily pond: a held finger hardly draws the water back (fish are coming to it), and a wave takes longer to gather
       this.full = false;   // true at the koi pond, which is all water: no beach, no waves, and everything floats
+      this.bank = null;    // the koi pond's stone edge: half as wide as a + b * z, from z0 (far) to z1 (near)
       this.whirl = { x: 0, z: 0, power: 0, goal: 0, way: 1, angle: 0 };
     }
+    /* The nearest spot inside the stone edge that leaves r to spare */
+    inside(x, z, r = 0) { const b = this.bank; if (!b) return [x, z]; z = clamp(z, b.z0 + r, b.z1 - r); const w = b.a + b.b * z - r; return [clamp(x, -w, w), z]; }
     /* Rubbing circles winds up a whirlpool. Nothing keeps it going, so it fades a few seconds after the finger stops. */
     spin(x, z, goal, way) { const w = this.whirl; if (w.power < 0.05) { w.x = x; w.z = z; w.way = way; } w.x += (x - w.x) * 0.06; w.z += (z - w.z) * 0.06; if (way !== w.way) goal = 0; w.goal = goal; }
     /* How the whirlpool moves something floating here: round and round, and slowly in */
@@ -99,7 +102,7 @@
           const far = NEAR - 1, wide = SIDE - 3.5; if (q.z > far) vz -= (q.z - far) * dt * 3; if (Math.abs(q.x) > wide) vx -= Math.sign(q.x) * (Math.abs(q.x) - wide) * dt * 3;
         } else { const k = Math.exp(-dt * 11); vx *= k; vz *= k; if (Math.hypot(vx, vz) < 0.02) vx = vz = 0; }
         const sp = Math.hypot(vx, vz), cap = sp > 14 ? 14 / sp : 1;
-        q.ox = q.x; q.oz = q.z; q.x = clamp(q.x + vx * cap * dt, 0.4 - SIDE, SIDE - 0.4); q.z = clamp(q.z + vz * cap * dt, 1 - NEAR, NEAR + 2);
+        q.ox = q.x; q.oz = q.z; q.x = clamp(q.x + vx * cap * dt, 0.4 - SIDE, SIDE - 0.4); q.z = clamp(q.z + vz * cap * dt, 1 - NEAR, NEAR + 2); if (shore.bank) [q.x, q.z] = shore.inside(q.x, q.z, 0.85);
         /* a wave can carry things to the palace, but never inside it */
         for (const [x, z, r] of solids) { const ex = q.x - x, ez = q.z - z, e = Math.hypot(ex, ez) || 1e-4; if (e < r) { q.x = x + ex / e * r; q.z = z + ez / e * r; } }
       });

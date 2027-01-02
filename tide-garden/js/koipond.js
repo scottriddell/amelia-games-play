@@ -32,7 +32,7 @@
         for (const o of this.fish) if (o !== f) { const ex = f.x - o.x, ez = f.z - o.z, e = Math.hypot(ex, ez) || .01; if (e < 2.7) { const k = (2.7 - e) * .5; hx += ex / e * k; hz += ez / e * k; } }
         const off = wrap(Math.atan2(hx, hz) - f.face), most = call ? 2.5 : .95; f.w += (clamp(off * (call ? 2.6 : 1.1), -most, most) - f.w) * ease(dt, call ? 5 : 2.2); f.face += f.w * dt;
         const lazy = .42 + .3 * Math.sin(t * .31 + f.i * 2.4), want = (call ? clamp(1.5 + far * .9, 1.3, 5) : .35 + lazy * .6) * (1 - .45 * Math.abs(off) / Math.PI) * (f.leap ? 1.7 : 1); f.v += (want - f.v) * ease(dt, call ? 2.6 : 1);
-        const [sx, sz] = shore.swirl(f.x, f.z); f.x = clamp(f.x + (Math.sin(f.face) * f.v + sx * .7) * dt, -a.x - 3, a.x + 3); f.z = clamp(f.z + (Math.cos(f.face) * f.v + sz * .7) * dt, a.z0 - 2.5, a.z1 + 2.5);
+        const [sx, sz] = shore.swirl(f.x, f.z); f.x = clamp(f.x + (Math.sin(f.face) * f.v + sx * .7) * dt, -a.x - 1.6, a.x + 1.6); f.z = clamp(f.z + (Math.cos(f.face) * f.v + sz * .7) * dt, a.z0 - 1.6, a.z1 + 1.6);
         for (const [x, z, r] of rocks) { const ex = f.x - x, ez = f.z - z, e = Math.hypot(ex, ez) || .01; if (e < r + .35) { const k = (r + .35 - e) * ease(dt, 8); f.x += ex / e * k; f.z += ez / e * k; } }
         f.phase += dt * (1.9 + f.v * 2.7); f.hard += (clamp(.32 + f.v * .26 + Math.abs(f.w) * .15, 0, 1.15) - f.hard) * ease(dt, 3); f.turn = clamp(f.w * .42, -.8, .8);
         /* they rise a little to a finger */
@@ -42,7 +42,8 @@
         f.pitch = pitch; f.roll = roll;
       }
     }
-    leap(f) { if (f.leap) return; f.leap = 1; f.side = rnd() < .5 ? -1 : 1; }
+    /* never up into the stones */
+    leap(f) { const a = this.g.area(); if (f.leap || Math.abs(f.x) > a.x + .6 || f.z < a.z0 - .6 || f.z > a.z1 + .6) return; f.leap = 1; f.side = rnd() < .5 ? -1 : 1; }
     splash(x, z, k) { const w = this.g.water(); w.poke(x, z, -.6 * k, .36); w.fling(x, z, Math.round(16 * k), .55 + .45 * k); this.g.sound.plop(); this.ring(x, z, 1.2 * k); this.later.push({ left: .16, x, z, force: .55 * k, size: .34 }); }
 
     /* ---------- Rings ---------- */
@@ -84,6 +85,7 @@
     step(dt, t) {
       if (!this.on) return; this.moveFish(dt, t); this.moveRings(dt); this.weather(dt); const { shore, things, pal: P } = this.g, place = this.g.place(), pads = [];
       for (const o of things) if (!o.worn && !o.fly) pads.push([o.d.p[0].x, o.d.p[0].z, o.flat ? o.size * .95 : .3]); if (P.size > .5) pads.push([P.x, P.z, .85]); for (const [x, z, r] of place.solids) pads.push([x, z, r]);
+      if (place.group) place.group.userData.wet = this.wet;
       const lamps = place.lamps.map(l => [l.position.x * K, .42 * K, l.position.z * K, clamp(l.userData.glow.emissiveIntensity * .28, 0, 1.3)]);
       this.g.water().step(dt, t, { fish: this.fish, pads, lamps, whirl: shore.whirl, rain: this.wet, bolt: this.bolt, bow: this.bow });
     }

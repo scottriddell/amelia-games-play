@@ -24,6 +24,39 @@
     for (const m of old) m.removeFromParent(); for (const [mat, e] of by) { const m = toys.mesh(T.mergeGeometries(e.list), mat); m.castShadow = e.cast; group.add(m); } return group;
   }
 
+  /* ---------- The stone edge: flat, roundish stones of all sizes, packed along the sides of whatever screen this is ---------- */
+  function flatStone(seed) {
+    const N = 22, H = .24, RINGS = [[0, 1], [.45, 1], [.72, .97], [.87, .86], [.96, .58], [1, .15], [.97, -.35], [.84, -1]], pos = [], col = [], idx = [], c = new T.Color(), moss = new T.Color(0x7c9a52);
+    for (const [k, y] of RINGS) for (let i = 0; i < N; i++) {
+      const a = i / N * TAU, R = (1 + .085 * Math.sin(a * 2 + seed) + .055 * Math.sin(a * 3 + seed * 2.3) + .03 * Math.sin(a * 5 + seed * 4.1)) * k, x = Math.cos(a) * R, z = Math.sin(a) * R; pos.push(x, y * H + .022 * Math.sin(x * 3.3 + seed) * Math.cos(z * 2.9 + seed * 1.7) + .05 * x * Math.sin(seed * 5), z);
+      c.setScalar(.93 + .07 * Math.sin(x * 5.1 + seed * 3) * Math.cos(z * 4.3 + seed)); c.lerp(moss, Math.max(0, Math.sin(a + seed * 7) - .35) * Math.max(0, k - .62) * 2.1); col.push(c.r, c.g, c.b);
+    }
+    for (let j = 0; j < RINGS.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; if (j) idx.push(a, b, a + N); idx.push(b, b + N, a + N); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < N; i++) n.setXYZ(i, 0, 1, 0); return g;
+  }
+  const GREYS = [0x989d9a, 0xaaa294, 0x7f888c, 0xbab2a3, 0x8f9484, 0xa59a8c].map(h => new T.Color(h));
+  function stoneEdge(mat, earth) {
+    const MOST = 70, root = new T.Group(), kinds = [1.3, 2.9, 4.4, 5.8].map(s => { const m = new T.InstancedMesh(flatStone(s), mat, MOST); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); return m; }), ground = toys.mesh(new T.BufferGeometry(), earth); ground.castShadow = false; ground.frustumCulled = false; root.add(ground);
+    const api = { root, stones: [] };
+    /* see: the part of the world on screen, as in Shore.bank. band: about how wide a big stone's radius is. */
+    api.lay = (see, band, rocks) => {
+      let s = 7151; const r1 = () => (s = (s * 16807) % 2147483647) / 2147483647, list = api.stones = [], half = z => see.a + see.b * z, q = [[-half(see.z0), see.z0], [half(see.z0), see.z0], [half(see.z1), see.z1], [-half(see.z1), see.z1]];
+      const along = [0, 1, 2, 3].map(i => { const [ax, az] = q[i], [bx, bz] = q[(i + 1) % 4], len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len; return { len, at: (d, inset) => [ax + dx * d - dz * inset, az + dz * d + dx * inset] }; });
+      /* a mossy rock that reaches the edge stands in for the stones there */
+      const fits = (x, z, r, snug) => !list.some(o => Math.hypot(o.x - x, o.z - z) < (o.r + r) * snug) && !rocks.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] * .8 + r * .7), add = (x, z, r) => list.push({ x, z, r });
+      /* A row of all sizes, far enough in to see them whole, then smaller ones behind and in the gaps, and a few pebbles at the water. */
+      for (const e of along) for (let d = band * .5, r = band * .9; d < e.len;) { const next = band * (r1() < .3 ? .45 + r1() * .2 : .68 + r1() * .5), [x, z] = e.at(d, r * .62 + band * (.12 + r1() * .5)); if (fits(x, z, r, .93)) add(x, z, r); d += (r + next) * .95; r = next; }
+      for (const [tries, big, small, lo, hi] of [[500, .75, .45, -.7, .9], [900, .45, .24, -.3, 1.45], [500, .24, .13, .2, 1.95]]) for (let i = 0; i < tries; i++) { const e = along[Math.floor(r1() * 4)], r = band * (small + r1() * (big - small)), [x, z] = e.at(r1() * e.len, band * (lo + r1() * (hi - lo))); if (fits(x, z, r, .97)) add(x, z, r); }
+      const o = new T.Object3D(), used = kinds.map(() => 0), c = new T.Color(); o.rotation.order = 'YXZ';
+      for (const t of list) { let k = Math.floor(r1() * 4); for (let i = 0; i < 4 && used[k] >= MOST; i++) k = (k + 1) % 4; if (used[k] >= MOST) break; o.position.set(t.x, .1 + r1() * .07, t.z); o.rotation.set((r1() - .5) * .09, r1() * TAU, (r1() - .5) * .09); o.scale.set(t.r, .5 + .4 * Math.min(1, t.r) + r1() * .2, t.r); o.updateMatrix(); kinds[k].setMatrixAt(used[k], o.matrix); kinds[k].setColorAt(used[k]++, c.copy(GREYS[Math.floor(r1() * GREYS.length)]).multiplyScalar(.9 + r1() * .2)); }
+      kinds.forEach((m, i) => { m.count = used[i]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      /* mossy earth under them with a ragged edge, so no water shows behind the stones */
+      const S = new T.Shape(), hole = new T.Path(), out = 70, pts = along.flatMap(e => { const n = Math.ceil(e.len / band); return Array.from({ length: n - 3 }, (_, i) => e.at((i + 2) / n * e.len, band * (.6 + r1() * .4))); }); S.moveTo(-out, -out); S.lineTo(out, -out); S.lineTo(out, out); S.lineTo(-out, out); S.closePath(); pts.forEach(([x, z], i) => hole[i ? 'lineTo' : 'moveTo'](x, -z)); hole.closePath(); S.holes.push(hole);
+      ground.geometry.dispose(); ground.geometry = new T.ShapeGeometry(S).rotateX(-Math.PI / 2); ground.position.y = .07;
+    };
+    return api;
+  }
+
   function build() {
     const { clay, felt, mesh, ball, brass, roundStep, slab } = toys, g = new T.Group(), solids = [], lamps = [];
     const rock = clay(0xffffff, { vertexColors: true, roughness: .9 }).clone(), stone = clay(0x9a9f9c).clone(), stoneDark = clay(0x7d8482).clone(), paper = { color: 0xfff1d8, emissive: 0xffb864, emissiveIntensity: .7, roughness: .7 }, wood = clay(0x6a4a36).clone();
@@ -52,20 +85,22 @@
 
     /* ---------- Four paper lanterns afloat on little wooden trays ---------- */
     const tray = slab((() => { const s = new T.Shape(), h = .42; s.moveTo(-h, -h); s.lineTo(h, -h); s.lineTo(h, h); s.lineTo(-h, h); s.closePath(); return s; })(), .05, .05).rotateX(Math.PI / 2);
-    for (const [x, z, k] of [[-3.1, -5.3, 1], [2.3, -6.6, .95], [-5.9, .7, .95], [6.4, .9, 1]]) {
+    for (const [x, z, k] of [[-3.1, -5.3, 1], [2.1, -5.2, .95], [-5.9, .7, .95], [6.4, .9, 1]]) {
       const l = new T.Group(); l.position.set(x, 0, z); l.scale.setScalar(k); l.rotation.y = x; const glow = l.userData.glow = new T.MeshStandardMaterial(paper);
       l.add(mesh(tray, wood, 0, .05, 0), mesh(new T.CylinderGeometry(.27, .24, .62, 4, 1).rotateY(Math.PI / 4).scale(1.15, 1, 1.15), glow, 0, .42, 0));
       for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * TAU; l.add(mesh(new T.CapsuleGeometry(.028, .62, 4, 6), wood, Math.cos(a) * .31, .42, Math.sin(a) * .31)); }
-      for (const y of [.12, .74]) { const r = mesh(new T.TorusGeometry(.31, .03, 6, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4), wood, 0, y, 0); l.add(r); } fuse(l); g.add(l); lamps.push(l); solids.push([x, z, .5]); l.userData.home = [x, z, rnd() * 9];
+      for (const y of [.12, .74]) { const r = mesh(new T.TorusGeometry(.31, .03, 6, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4), wood, 0, y, 0); l.add(r); } fuse(l); g.add(l); lamps.push(l); solids.push([x, z, .5]); l.userData.home = [x, z, rnd() * 9]; l.userData.first = [x, z];
     }
+    const flat = clay(0xffffff, { vertexColors: true, roughness: .88 }).clone(), earth = clay(0x4d5a3a).clone(), edge = stoneEdge(flat, earth); edge.root.scale.setScalar(1 / TG.WORLD.k); g.add(edge.root);
 
-    const mats = [[rock, .30], [stone, .36], [stoneDark, .36], [green, .34], [wood, .45]].map(([m, k]) => ({ m, day: m.color.clone(), dark: m.color.clone().multiplyScalar(k).lerp(new T.Color(0x22345c), .35) })); let was = -1;
+    const mats = [[flat, .5], [earth, .34], [rock, .30], [stone, .36], [stoneDark, .36], [green, .34], [wood, .45]].map(([m, k]) => ({ m, day: m.color.clone(), dark: m.color.clone().multiplyScalar(k).lerp(new T.Color(0x22345c), .35) })); let was = -1;
     function tick(t, dt, night) {
       for (const l of lamps) { const [x, z, s] = l.userData.home; l.position.set(x + Math.sin(t * .11 + s) * .22, .02 + Math.sin(t * 1.1 + s) * .02, z + Math.cos(t * .09 + s) * .16); l.rotation.x = Math.sin(t * .9 + s) * .035; l.rotation.y = x + Math.sin(t * .07 + s) * .5; }
       for (const [c, s] of sway) { c.rotation.z = Math.sin(t * .8 + s) * .03; c.rotation.x = Math.cos(t * .63 + s) * .02; }
-      glass.emissiveIntensity = .5 + lamps[0].userData.glow.emissiveIntensity * .75; if (night === was) return; was = night; for (const k of mats) k.m.color.copy(k.day).lerp(k.dark, night);
+      glass.emissiveIntensity = .5 + lamps[0].userData.glow.emissiveIntensity * .75; /* stones go darker and shinier in the rain */
+      const wet = g.userData.wet || 0, now = night + wet * 9; if (now === was) return; was = now; for (const k of mats) k.m.color.copy(k.day).lerp(k.dark, night); for (const m of [flat, rock]) { m.color.multiplyScalar(1 - .3 * wet); m.roughness = .88 - .5 * wet; }
     }
-    Object.assign(g.userData, { lamps, solids, star: { x: 5.85, y: 1.2, z: -4.8 }, tick }); return g;
+    Object.assign(g.userData, { edge, lamps, solids, star: { x: 5.85, y: 1.2, z: -4.8 }, tick }); return g;
   }
 
   /* ---------- A duckling. It only ever floats, so what's under the water is left out. ---------- */
