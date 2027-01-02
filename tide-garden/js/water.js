@@ -149,18 +149,18 @@
       const mesh = this.add(new T.Mesh(new T.PlaneGeometry(130, 90).rotateX(-Math.PI / 2), m)); mesh.position.set(0, 0, -8);
     }
 
-    /* Falling rain, and the tiny crown each drop throws up where it lands */
+    /* Falling rain, and the soft little ring each drop leaves where it lands. Kept faint and slow: it's for watching, not for weather reports. */
     makeRain() {
-      const N = this.most = 620, g = new T.InstancedBufferGeometry(), a = new Float32Array(N * 4); for (let i = 0; i < N; i++) a.set([Math.random(), Math.random(), Math.random(), (i + .5) / N], i * 4);
+      const N = this.most = 240, g = new T.InstancedBufferGeometry(), a = new Float32Array(N * 4); for (let i = 0; i < N; i++) a.set([Math.random(), Math.random(), Math.random(), (i + .5) / N], i * 4);
       g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aR', new T.InstancedBufferAttribute(a, 4)); g.instanceCount = N;
       const soft = { uniforms: this.u, transparent: true, depthWrite: false, side: T.DoubleSide };
       this.streaks = this.add(new T.Mesh(g, new T.ShaderMaterial({ ...soft, vertexShader: `attribute vec4 aR; uniform float uTime,uRain; varying vec2 vQ; varying float vA;
-          void main(){ float fall=fract(uTime*(1.15+aR.z*.35)+aR.z*7.), y=mix(17.,-.9,fall)+position.y*1.5; float turn=floor(uTime*(1.15+aR.z*.35)+aR.z*7.); vec2 c=fract(aR.xy+vec2(.618,.381)*turn); vec3 p=vec3((c.x-.5)*40.+y*.09,y,mix(-15.,10.,c.y));
+          void main(){ float fall=fract(uTime*(.80+aR.z*.25)+aR.z*7.), y=mix(17.,-.9,fall)+position.y*1.3; float turn=floor(uTime*(.80+aR.z*.25)+aR.z*7.); vec2 c=fract(aR.xy+vec2(.618,.381)*turn); vec3 p=vec3((c.x-.5)*40.+y*.09,y,mix(-15.,10.,c.y));
             vec4 m=viewMatrix*vec4(p,1.); m.x+=position.x*.021; vQ=vec2(position.x,position.y); vA=step(aR.w,uRain)*step(0.,y); gl_Position=projectionMatrix*m; }`,
-        fragmentShader: 'varying vec2 vQ; varying float vA; uniform vec3 uFoam,uAmb; uniform float uFlash; void main(){ float a=vA*(1.-abs(vQ.x))*sin(vQ.y*3.14159)*.30; if(a<.004) discard; gl_FragColor=vec4(mix(uFoam,vec3(1.),.3)*(uAmb+.55+uFlash),a); }' })), 0, 8);
+        fragmentShader: 'varying vec2 vQ; varying float vA; uniform vec3 uFoam,uAmb; uniform float uFlash; void main(){ float a=vA*(1.-abs(vQ.x))*sin(vQ.y*3.14159)*.17; if(a<.004) discard; gl_FragColor=vec4(mix(uFoam,vec3(1.),.3)*(uAmb+.55+uFlash),a); }' })), 0, 8);
       const P = this.pips = 260, c = new T.InstancedBufferGeometry(); c.setAttribute('position', new T.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); c.setIndex([0, 2, 1, 0, 3, 2]); this.born = new T.InstancedBufferAttribute(new Float32Array(P * 4).fill(-99), 4).setUsage(T.DynamicDrawUsage); c.setAttribute('aB', this.born); c.instanceCount = P; this.pip = 0;
-      this.crowns = this.add(new T.Mesh(c, new T.ShaderMaterial({ ...soft, vertexShader: 'attribute vec4 aB; uniform float uTime; varying vec2 vQ; varying float vK; void main(){ vK=(uTime-aB.z)/.30; vQ=position.xz; float s=vK<0.||vK>1.?0.:aB.w*(.35+vK*.9); gl_Position=projectionMatrix*viewMatrix*vec4(aB.x+position.x*s,.03,aB.y+position.z*s,1.); }',
-        fragmentShader: 'varying vec2 vQ; varying float vK; uniform vec3 uFoam,uAmb,uSunCol; void main(){ float r=length(vQ), a=(exp(-pow((r-.72)*6.,2.))+exp(-r*r*16.)*(1.-vK))*(1.-vK)*.75; if(a<.01) discard; gl_FragColor=vec4(uFoam*(uAmb+uSunCol*.7+.15),a); }' })), 0, 3);
+      this.crowns = this.add(new T.Mesh(c, new T.ShaderMaterial({ ...soft, vertexShader: 'attribute vec4 aB; uniform float uTime; varying vec2 vQ; varying float vK; void main(){ vK=(uTime-aB.z)/.95; vQ=position.xz; float s=vK<0.||vK>1.?0.:aB.w*(.3+1.1*sqrt(vK)); gl_Position=projectionMatrix*viewMatrix*vec4(aB.x+position.x*s,.03,aB.y+position.z*s,1.); }',
+        fragmentShader: 'varying vec2 vQ; varying float vK; uniform vec3 uFoam,uAmb,uSunCol; void main(){ float r=length(vQ), a=exp(-pow((r-.72)*7.,2.))*(1.-vK)*smoothstep(0.,.12,vK)*.30; if(a<.01) discard; gl_FragColor=vec4(uFoam*(uAmb+uSunCol*.7+.15),a); }' })), 0, 3);
     }
     crown(x, z, size) { this.born.setXYZW(this.pip++ % this.pips, x, z, this.u.uTime.value, size); this.born.needsUpdate = true; }
 

@@ -32,13 +32,16 @@
   #drops button { width: 46px; height: 46px; }
   #drops svg { width: var(--drop); height: var(--drop); }
   /* nothing to rake at the koi pond: its dock holds the weather instead */
-  body[data-at="koi"] :is([data-tool], #flower, #sizes), body:not([data-at="koi"]) :is(#rain, #storm, #drops) { display: none; }
+  body[data-at="koi"] :is([data-tool], #flower, #sizes), body:not([data-at="koi"]) :is(#keen, #rain, #storm, #drops) { display: none; }
+  /* more arcs light up the keener the koi are to come */
+  [data-mood="0"] :is(.near, .far), [data-mood="1"] .far { opacity: .25; }
   #veil { position: fixed; inset: 0; background: #fbe6df; opacity: 0; pointer-events: none; transition: opacity .45s; }
   #veil.on { opacity: 1; pointer-events: auto; }
   body[data-sky="night"] #veil { background: #2b2a66; }
   #songs, #places { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 74px); right: max(12px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); overflow: auto; padding: 8px; border-radius: 28px; background: var(--paper); display: grid; gap: 2px; }
   #songs button, #places button { min-height: 50px; padding: 0 18px; border-radius: 25px; text-align: left; }
   #songs button, #places button { display: flex; align-items: center; gap: 12px; }
+  #songs p { margin: 8px 18px 10px; font-size: 13px; line-height: 1.4; } #songs a { color: inherit; }
   #songs svg { width: 26px; height: 26px; flex: none; }
   #places button { min-height: 64px; }
   #songs button.playing:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--on) 22%, transparent); }
@@ -56,6 +59,7 @@
   <button data-tool="finger" aria-pressed="false" aria-label="Draw with one finger"><svg viewBox="0 0 32 32"><path d="M4 22c6 0 14-4 14-11 0-4-5.500-4-5.500 0 0 7 7 11 15.500 8"/></svg></button>
   <button data-tool="pearl" aria-pressed="false" aria-label="Pearls"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M11 14c.6-2 2-3.300 4-3.800"/></svg></button>
   <button id="flower" aria-pressed="false" aria-label="Flower patterns"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="3"/><path d="M16 13c-4-4-3-9 0-9s4 5 0 9M19 16c4-4 9-3 9 0s-5 4-9 0M16 19c4 4 3 9 0 9s-4-5 0-9M13 16c-4 4-9 3-9 0s5-4 9 0"/></svg></button>
+  <button id="keen" data-mood="1" aria-label="Koi: gently curious"><svg viewBox="0 0 32 32"><path class="near" d="M9 11.500c-1.700 2.800-1.700 6.200 0 9"/><path class="far" d="M5 8.500c-3 4.500-3 10.500 0 15"/><path d="M12 16c2.600-4 5.800-5.500 8.700-5.500 2.900 0 4.700 1.800 5.800 3.700l3.500-3v9.600l-3.500-3c-1.100 1.900-2.900 3.700-5.800 3.700-2.900 0-6.100-1.500-8.700-5.500z"/><path d="M16.500 15v.1" stroke-width="3"/></svg></button>
   <button id="rain" aria-pressed="false" aria-label="Rain"><svg viewBox="0 0 32 32"><path d="M9.500 19a5.500 5.500 0 0 1-.3-11A7.500 7.500 0 0 1 23.500 9.500 4.800 4.800 0 0 1 23 19zM10.500 23l-1.500 4M16.500 23 15 27M22.500 23 21 27"/></svg></button>
   <button id="storm" aria-pressed="false" aria-label="Thunder and lightning"><svg viewBox="0 0 32 32"><path d="M9 17.500A5 5 0 0 1 9.200 7.500 7.500 7.500 0 0 1 23.500 9a4.400 4.400 0 0 1 .3 8.500M17 13l-4.500 7.500h5.500L14.500 28"/></svg></button>
 </div>
