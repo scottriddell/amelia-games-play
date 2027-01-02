@@ -15,6 +15,7 @@
       this.vel = new Float32Array(N);
       this.grabs = new Map();
       this.time = 0; this.push = 0; this.fall = 0;
+      this.calm = 0;   // 1 at the lily pond: a held finger hardly draws the water back (fish are coming to it), and a wave takes longer to gather
       this.whirl = { x: 0, z: 0, power: 0, goal: 0, way: 1, angle: 0 };
     }
     /* Rubbing circles winds up a whirlpool. Nothing keeps it going, so it fades a few seconds after the finger stops. */
@@ -54,8 +55,8 @@
     step(dt) {
       dt = Math.min(dt, 0.05); this.time += dt; const sub = 5, h = dt / sub, rest = this.resting(), r = this.reach, v = this.vel;
       for (const g of this.grabs.values()) {
-        g.still += dt; if (g.still > 0.3) { g.charge = Math.min(1, g.charge + dt / 2); g.vy = 0; } else g.charge = Math.max(0, g.charge - dt * 0.5);
-        g.goal = clamp(g.edge0 + (g.y - g.y0) - g.charge * 3, LOW, HIGH);
+        g.still += dt; if (g.still > 0.3) { g.charge = Math.min(1, g.charge + dt / (2 + 2.5 * this.calm)); g.vy = 0; } else g.charge = Math.max(0, g.charge - dt * 0.5);
+        g.goal = clamp(g.edge0 + (g.y - g.y0) - g.charge * (3 - 2.6 * this.calm), LOW, HIGH);
       }
       for (let k = 0; k < sub; k++) {
         for (let i = 0; i < N; i++) {

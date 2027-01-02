@@ -83,15 +83,20 @@
         Object.assign(s.uniforms, this.u, look);
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          varying vec3 vW; uniform sampler2D uSand,uWet; uniform vec3 uSandCol,uSandDeep,uGlow,uFoam; uniform float uNight; uniform vec3 uPools[4]; ${NOISE} ${SHORE}
+          varying vec3 vW; uniform sampler2D uSand,uWet; uniform vec3 uSandCol,uSandDeep,uGlow,uFoam,uDeep; uniform float uNight,uPond; uniform vec3 uPools[4]; ${NOISE} ${SHORE}
           vec2 tuv; float inside; vec4 wetS; float hC;
           float hAt(vec2 o){ return texture2D(uSand,tuv+o).r*inside; }`)
           .replace('#include <color_fragment>', `
             tuv=vec2(vW.x/${WORLD.w.toFixed(1)}+.5,(${(WORLD.d / 2).toFixed(1)}-vW.z)/${WORLD.d.toFixed(1)}); vec2 ed=min(tuv,1.-tuv)*vec2(${WORLD.w.toFixed(1)},${WORLD.d.toFixed(1)}); inside=smoothstep(0.,.5,min(ed.x,ed.y));
             vec4 sS=texture2D(uSand,tuv); hC=sS.r*inside; wetS=texture2D(uWet,tuv)*inside; vec2 sh=shore(vW.x); float dry=(${(WORLD.d / 2).toFixed(1)}-vW.z)-sh.x;
             float grain=hash(floor(vW.xz*70.)), mott=fbm(vW.xz*.7)-.5;
-            vec3 sc=mix(uSandDeep,uSandCol,clamp(.72+.34*hC,0.,1.15)); sc*=.94+.10*grain+.14*mott;
+            vec3 sc=mix(uSandDeep,uSandCol,clamp(.72+.34*hC,0.,1.15));
+            /* at the lily pond the sand is paper: flat parts stay pale, and grooves fill with ink, thinner where the brush ran dry */
+            if(uPond>.5) sc=mix(uSandCol,uSandDeep,smoothstep(-.12,-.95,hC)*clamp(.5+.9*fbm(vW.xz*vec2(2.1,2.9)),0.,.95));
+            sc*=.94+.10*grain+.14*mott;
             sc=mix(sc,sc*sc*.55+sc*.26,wetS.r*.75); sc=mix(sc,uFoam,wetS.g*.55); sc*=1.-.25*(1.-smoothstep(0.,.5,dry))*step(0.,dry);
+            /* the pond's water is clear enough to see fish in, so its bed has to be dark */
+            sc=mix(sc,uDeep*.8,uPond*smoothstep(-.1,-1.6,dry));
             diffuseColor.rgb=sc;`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.96,.2,wetS.r*.9);')
           .replace('#include <normal_fragment_maps>', `
@@ -123,7 +128,7 @@
             /* a whirlpool: a raised ring round a hollow (only a shallow one, because the sand is just below) */
             float wp=abs(uWhirl.z), wr=distance(vec2(x,z),uWhirl.xy); y*=1.-.9*wp*exp(-wr*wr*.8); y+=wp*.42*exp(-pow((wr-1.9)/.8,2.)); return vec3(x,y,z); }
           void main(){ float x=position.x,s=position.z; vec3 p=at(x,s),a=at(x+.12,s)-p,b=at(x,s+.08)-p; vN=normalize(cross(b,a)); vP=p; vS=s; vV=shore(x).y; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-        fragmentShader: `uniform vec4 uWhirl; uniform vec3 uShallow,uDeep,uFoam,uGlow,uSunCol,uSunDir,uAmb; uniform float uNight; varying vec3 vP,vN; varying float vS,vV; ${NOISE} ${SHORE}
+        fragmentShader: `uniform vec4 uWhirl; uniform vec3 uShallow,uDeep,uFoam,uGlow,uSunCol,uSunDir,uAmb; uniform float uNight,uPond; varying vec3 vP,vN; varying float vS,vV; ${NOISE} ${SHORE}
           void main(){ vec2 w=vec2(vP.x,vS); float t=uTime;
             vec2 wob=vec2(noise(w*2.3+vec2(t*.3,t*.2)),noise(w*2.3+vec2(30.-t*.25,t*.3)))-.5; vec3 n=normalize(vN+vec3(wob.x*.5,0.,wob.y*.5));
             /* combed wool: strands that follow the shore */
@@ -137,8 +142,9 @@
             float dif=clamp(dot(n,uSunDir)*.62+.42,0.,1.); vec3 v=normalize(cameraPosition-vP), h=normalize(v+uSunDir);
             vec3 col=c*(uAmb+uSunCol*dif); col+=uSunCol*pow(clamp(dot(n,h),0.,1.),46.)*.22; col+=uShallow*pow(1.-clamp(dot(n,v),0.,1.),3.)*.18*(uAmb+.3);
             float lip=1.-smoothstep(0.,.3,vS); col=mix(col,uFoam*(uAmb+uSunCol*.62),lip*.75);
-            col+=uGlow*uNight*(lip*.55+streak*.55+.16*exp(-vS*1.2));
-            float al=smoothstep(0.,.07,vS)*mix(.62,.985,1.-exp(-vS*1.5)); gl_FragColor=vec4(col,al); }` });
+            /* warm light turns muddy on the pond's dark water, so there the ripples are moonlit silver, and fainter */
+            col+=mix(uGlow,vec3(.34,.5,.56),uPond)*uNight*(lip*.55+streak*.55*(1.-.45*uPond)+.16*exp(-vS*1.2));
+            float al=smoothstep(0.,.07,vS)*mix(.62,.985,1.-exp(-vS*1.5)); al*=1.-uPond*.5*smoothstep(.5,1.4,vS)*(1.-streak); gl_FragColor=vec4(col,al); }` });
       const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; return mesh;
     }
   }

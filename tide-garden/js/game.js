@@ -19,7 +19,7 @@
   let here = null, pal = null, place = null;   // here: its name. place: its scenery, lamps and stones
   function open(name) {
     const p = PLACES[name]; if (!p.made) { const group = p.build(), friend = p.friend(), u = group.userData; group.scale.setScalar(K); scene.add(group, friend); p.made = { group, friend, lamps: u.lamps, star: u.star, tick: u.tick, stone: p.stone(), solids: u.solids.map(([x, z, r]) => [x * K, z * K, r * K]) }; }
-    for (const q of Object.values(PLACES)) if (q.made) q.made.group.visible = q.made.friend.visible = q === p; here = name; place = p.made; pal = place.friend; view.dress(p.colors);
+    for (const q of Object.values(PLACES)) if (q.made) q.made.group.visible = q.made.friend.visible = q === p; here = name; place = p.made; pal = place.friend; view.dress(p.colors); view.look.uPond.value = shore.calm = name === 'pond' ? 1 : 0;
   }
 
   /* ---------- Sand ---------- */
@@ -34,6 +34,7 @@
     cove: [[-5.6, -2.2, .8, 4], [-4.2, -1.5, .5, 2], [-5.1, -.9, .38, 2], [6.6, -2.4, .7, 4], [1.6, .4, .46, 5], [-10.8, .4, .6, 3]],
     /* a group of three and a pair, off centre, the way raked gardens do it */
     garden: [[-5.4, -2.3, .98, 6], [-3.9, -1.5, .56, 3], [-6.1, -.9, .38, 2], [7.4, -.5, .72, 5], [8.6, -1.3, .42, 3]],
+    pond: [[-7.6, -2.5, .86, 4], [-6.4, -1.4, .5, 2], [7.9, -1.6, .74, 4], [9, -.5, .42, 2]],
   };
   /* What drifts in the water. weed: [x, z, colour, turn, width, links]. small: [kind, x, z, size, colour] */
   const FLOATS = {
@@ -49,13 +50,20 @@
       weed: [[-9.4, 6.9, 0x7ea58d, .3, .15], [3.8, 7.2, 0x5f927b, .15, .17, 11], [9.8, 7.1, 0x94b291, 2.9, .15], [-10.8, 3.2, 0x6c9a80, -.5, .14, 8]],
       small: [['leaf', -6.6, 3.7, .5, 0xc8553d], ['leaf', 6.4, 3.4, .46, 0xd9893f], ['leaf', -1.2, 7.4, .5, 0xb8433b], ['leaf', 11.2, -.4, .42, 0xcf6a3c], ['blossom', -3, 4.3, .36, 0xf7cfdb], ['blossom', -3.9, 5, .3, 0xfbe6ec], ['blossom', 1.9, 4.2, .34, 0xf3b9cb], ['blossom', 7.4, 6, .36, 0xfbe6ec], ['blossom', -8, 6, .32, 0xf3b9cb], ['blossom', -11.9, -1.2, .32, 0xf7cfdb]],
     },
+    /* for a pad the last number is its shape, and for a lily whether it starts open */
+    pond: {
+      weed: [[-10.2, 7.9, 0x4d6a5c, .3, .13, 9], [10, 8.2, 0x5b7567, 2.9, .13, 9]],
+      small: [['pad', -8.6, 6.7, .8, 0], ['pad', -1.4, 8.3, .85, 1], ['pad', 7.4, 6.6, .73, 2], ['pad', 4.6, 8.6, .8, 1], ['lily', -6.6, 7.6, .8, 0], ['lily', -3.6, 6.7, .8, 1], ['lily', 2.2, 7.1, .8, 0], ['lily', 5.9, 7.8, .8, 1], ['lily', 9.3, 7.2, .8, 0]],
+    },
   };
   function firstPattern() {
+    const along = (n, at, half, tines = 5, amp = () => .9) => { let p = null, d = null; for (let k = 0; k <= n; k++) { const [r, b] = at(k / n), x = CENTRE.x + Math.cos(b) * r * 1.12, y = CENTRE.y + Math.sin(b) * r * .88; if (p) { const l = Math.hypot(x - p[0], y - p[1]), e = [(x - p[0]) / l, (y - p[1]) / l]; ground.stroke(p[0], p[1], x, y, ...(d || e), half, tines, amp(k / n), 0); d = e; } p = [x, y]; } };
+    /* the pond starts as plain paper with one brushed circle, not quite closed */
+    if (here === 'pond') return along(150, q => [3.1 + .12 * Math.sin(q * 5), 4.3 - q * Math.PI * 1.9], .56, 9, q => 1.15 - .75 * q * q);
     /* the cove's lines roll like its waves, and the others are straight */
     for (let y = .8; y < WORLD.d + 1; y += 1.68) if (here === 'cove') { let p = null, d = null; for (let x = -SIDE - .5; x < SIDE + 1; x += .8) { const q = [x, y + .55 * Math.sin(x * .42 + .6)]; if (p) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), e = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; ground.stroke(...p, ...q, ...(d || e), .84, 7, .6, 0); d = e; } p = q; } } else ground.stroke(-SIDE - .5, y, SIDE + .5, y, 1, 0, .84, 7, here === 'garden' ? .75 : .42, 0);
     if (here !== 'palace') return;
     /* a slow swirl, tied off with one round stroke */
-    const along = (n, at, half) => { let p = null, d = null; for (let k = 0; k <= n; k++) { const [r, b] = at(k / n), x = CENTRE.x + Math.cos(b) * r * 1.12, y = CENTRE.y + Math.sin(b) * r * .88; if (p) { const l = Math.hypot(x - p[0], y - p[1]), e = [(x - p[0]) / l, (y - p[1]) / l]; ground.stroke(p[0], p[1], x, y, ...(d || e), half, 5, .9, 0); d = e; } p = [x, y]; } };
     for (let i = 0; i < 14; i++) along(40, q => [.3 + q * 4.05, i / 14 * Math.PI * 2 + q * 1.6], .5); along(120, q => [4.55, q * Math.PI * 2.02], .5);
   }
 
@@ -105,8 +113,9 @@
   /* ---------- Seaweed and shells ---------- */
   const things = [];
   const weed = (x, z, color, turn, wide = .17, links = 9) => ({ d: new Drifter(x, z, links, .25, turn), r: new toys.Ribbon(links, color, wide, 1), seed: rnd(), lift: 0 });
-  const SMALL = { shell: (r, c) => { const g = new T.Group(), m = toys.mesh(toys.fanShell(r), toys.clay(c, { roughness: .5, envMapIntensity: .8 })); m.position.z = r * .5; g.add(m); return g; }, leaf: toys.leaf, blossom: toys.blossom };
-  const small = (kind, x, z, r, c) => { const g = SMALL[kind](r, c); g.rotation.y = rnd() * 6; return { d: new Drifter(x, z, 1, .1), g, seed: rnd(), lift: 0, size: r }; };
+  const SMALL = { shell: (r, c) => { const g = new T.Group(), m = toys.mesh(toys.fanShell(r), toys.clay(c, { roughness: .5, envMapIntensity: .8 })); m.position.z = r * .5; g.add(m); return g; }, leaf: toys.leaf, blossom: toys.blossom, pad: (r, c) => TG.pondlife.pad(c), lily: () => TG.pondlife.lily() };
+  /* flat: lily pads, which lie level, bump gently into each other, and sit on a friend's head like a hat */
+  const small = (kind, x, z, r, c) => { const g = SMALL[kind](r, c), o = { d: new Drifter(x, z, 1, .1), g, seed: rnd(), lift: 0, size: r }; g.rotation.y = rnd() * 6; if (kind === 'pad' || kind === 'lily') o.flat = true; if (kind === 'lily') { Object.assign(o, { bloom: c, goal: c, open: g.userData.open, glow: g.userData.glow }); o.open(c); } return o; };
   /* Each place keeps its own things, left where you last put them. Treasures you've found come along with you. */
   function stock(name) {
     for (let i = things.length - 1; i >= 0; i--) { const o = things[i]; if (!o.home) continue; if (o.g) { o.g.removeFromParent(); o.g.rotation.set(0, o.g.rotation.y, 0); o.g.scale.setScalar(1); } else o.r.mesh.removeFromParent(); o.fly = null; things.splice(i, 1); }
@@ -114,13 +123,14 @@
   }
   const addThing = (g, x, z, r) => { scene.add(g); const o = { d: new Drifter(x, z, 1, .1), g, seed: rnd(), lift: 0, size: r }; things.push(o); return o; }, dropThing = o => { o.g.removeFromParent(); things.splice(things.indexOf(o), 1); };
   function moveThings(dt) {
+    for (const a of things) if (a.flat && !a.worn && !a.fly) for (const b of things) if (b !== a && b.flat && !b.worn && !b.fly && b.d.held < 0) { const p = a.d.p[0], q = b.d.p[0], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || .01, gap = (a.size + b.size) * .97; if (d < gap) { const k = (gap - d) / d * (1 - Math.exp(-dt * 9)); q.x += dx * k; q.z += dz * k; } }
     for (const o of things) {
       if (o.worn) continue;
       /* tossed through the air: a treasure coming up, or a friend handing something back */
       if (o.fly) { const f = o.fly, k = f.k = Math.min(1, f.k + dt * 1.05), e = 1 - (1 - k) ** 1.6; o.g.position.set(f.x0 + (f.x1 - f.x0) * e, f.y0 * (1 - k) + Math.sin(k * Math.PI) * f.high + .03, f.z0 + (f.z1 - f.z0) * e); o.g.rotation.set(0, k * 7 + o.seed * 6, Math.sin(k * Math.PI) * .7); o.g.scale.setScalar(Math.min(1, .2 + k * 2)); if (k === 1) { o.fly = null; o.g.rotation.z = 0; if (shore.depth(f.x1, f.z1) < 0) rings.push({ x: f.x1, y: up(f.z1), inner: .5, r: .5, to: 1.35, glow: 1 }); } continue; }
       o.d.step(dt, shore, t, o.seed, place.solids); o.lift += ((o.d.held >= 0 ? 1 : 0) - o.lift) * (1 - Math.exp(-dt * 9));
       o.d.p.forEach((q, i) => { const base = Math.max(.01, seaY(q.x, q.z)), near = o.d.held >= 0 ? Math.exp(-Math.abs(i - o.d.held) * .55) : .5; q.y += (base + o.lift * near * .55 - q.y) * (1 - Math.exp(-dt * 12)); });
-      if (o.r) o.r.shape(o.d.p, t, o.seed); else { const q = o.d.p[0], wet = shore.depth(q.x, q.z) > .15; o.g.position.set(q.x, q.y + .03, q.z); if (wet) o.g.rotation.y += dt * .25 * Math.sin(o.seed * 20); o.g.rotation.x = wet ? Math.sin(t * 1.2 + o.seed * 9) * .12 : o.g.rotation.x * .92; }
+      if (o.r) o.r.shape(o.d.p, t, o.seed); else { const q = o.d.p[0], wet = shore.depth(q.x, q.z) > .15; o.g.position.set(q.x, q.y + (o.flat && wet ? .07 : .03), q.z); if (wet) o.g.rotation.y += dt * .25 * Math.sin(o.seed * 20); o.g.rotation.x = wet ? Math.sin(t * 1.2 + o.seed * 9) * (o.flat ? .03 : .12) : o.g.rotation.x * .92; }
     }
   }
 
@@ -129,7 +139,7 @@
   /* Bring her something and she wears it. What she had on before comes back to you. */
   function takeOff() { const o = P.hat; if (!o) return; P.hat = null; o.worn = false; scene.add(o.g); o.g.rotation.set(0, 0, 0); pal.userData.hat.visible = true; const x = clamp(P.x + (P.x > 0 ? -2.4 : 2.4), -view.room, view.room), z = P.z + .9, q = o.d.p[0]; q.x = q.ox = x; q.z = q.oz = z; o.fly = { k: 0, x0: P.x, y0: 1.6, z0: P.z, x1: x, z1: z, high: 1.2 }; }
   function offer(o) {
-    if (!o.g || !P.on || P.nap > .5 || Math.hypot(o.d.p[0].x - P.x, o.d.p[0].z - P.z) > 1.7) return false; takeOff(); P.hat = o; o.worn = true; const u = pal.userData; u.hat.visible = false; u.head.add(o.g); o.g.position.set(0, u.headTop + o.size * .55, .02); o.g.rotation.set(Math.PI / 2 - .25, 0, 0); o.g.scale.setScalar(o.treasure ? .72 : .95);
+    if (!o.g || !P.on || P.nap > .5 || Math.hypot(o.d.p[0].x - P.x, o.d.p[0].z - P.z) > 1.7) return false; takeOff(); P.hat = o; o.worn = true; const u = pal.userData; u.hat.visible = false; u.head.add(o.g); o.g.position.set(0, u.headTop + o.size * .55, .02); o.g.rotation.set(Math.PI / 2 - .25, 0, 0); o.g.scale.setScalar(o.treasure ? .72 : .95); if (o.flat) { o.g.position.y = u.headTop - .02; o.g.rotation.x = -.1; o.g.scale.setScalar(.62); }
     P.joy = 2.2; sound.chirp(); secrets.love(P.x, 1.9, P.z); return true;
   }
   function movePal(dt) {
@@ -142,7 +152,7 @@
     if (swim) { P.z -= shore.speedAt(P.x) * dt * .55; P.x += Math.sin(t * .8) * dt * .2; P.z = clamp(P.z, -7, 5); P.walk += dt * 3; }
     for (const [qx, qz, qr] of [...pearls.map(p => [p.m.position.x, p.m.position.z, p.r]), ...place.solids]) { const ex = P.x - qx, ez = P.z - qz, e = Math.hypot(ex, ez), min = qr + 1.2; if (e < min && e > .01) { const k = 1 - Math.exp(-dt * 6), side = ex * dz - ez * dx > 0 ? 1 : -1; P.x += ex / e * (min - e) * k; P.z += ez / e * (min - e) * k; if (far > .15) { P.x += ez / e * side * dt * .6; P.z -= ex / e * side * dt * .6; } if (Math.hypot(P.tx - qx, P.tz - qz) < min) { P.tx = P.x; P.tz = P.z; } } }
     let turn = want - P.face; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); P.face += turn * (1 - Math.exp(-dt * 2.6)); P.y += ((swim ? seaY(P.x, P.z) - .12 + Math.sin(t * 1.7) * .05 : 0) - P.y) * (1 - Math.exp(-dt * 7));
-    const moving = far > .15 && P.nap < .3 || swim ? 1 : 0, hop = P.joy > 0 ? Math.abs(Math.sin(P.joy * 7)) * .55 * Math.min(1, P.joy) : 0; pal.position.set(P.x, P.y + hop, P.z); pal.rotation.set(0, P.face, 0); pal.scale.setScalar(1.05 * P.size);
+    const moving = far > .15 && P.nap < .3 || swim ? 1 : 0, hop = P.joy > 0 ? Math.abs(Math.sin(P.joy * 7)) * .55 * Math.min(1, P.joy) : here === 'pond' && moving && !swim ? Math.abs(Math.sin(P.walk * .55)) * .42 : 0;   /* frogs don't walk */ pal.position.set(P.x, P.y + hop, P.z); pal.rotation.set(0, P.face, 0); pal.scale.setScalar(1.05 * P.size);
     const br = Math.sin(t * (1.9 - P.nap)) * .016; u.body.scale.set(1 + br, 1 - br + hop * .08, 1 + br); u.body.position.y = -P.nap * .13; u.body.rotation.z = Math.sin(P.walk) * .05 * moving;
     /* she looks towards whatever you're doing */
     let look = 0, nod = 0; const f = [...touches.values()][0]; if (f && P.nap < .5) { look = Math.atan2(f.x - P.x, f.z - P.z) - P.face; look = clamp(Math.atan2(Math.sin(look), Math.cos(look)), -.75, .75); nod = .08; }
@@ -161,9 +171,9 @@
     e.preventDefault(); wake(); sound.start(); closeSongs(); try { canvas.setPointerCapture(e.pointerId); } catch {}
     const g = view.ground(e.clientX, e.clientY, .1), id = e.pointerId;
     if (P.on && P.size > .5) { const o = view.aim(e.clientX, e.clientY).ray, hit = o.distanceToPoint(new T.Vector3(P.x, P.y + .75, P.z)); if (hit < .95) { P.joy = 1.3; sound.chirp(); touches.set(id, { kind: 'pal', ...g }); return; } }
-    let best = { d: shore.depth(g.x, g.z) > 0 ? .55 : .65 }; for (const o of things) { if (o.worn || o.fly) continue; const n = o.d.near(g.x, g.z), d = n.d - (o.treasure ? .2 : 0); if (d < best.d) best = { d, i: n.i, o }; }
-    if (best.o) { best.o.d.hold(best.i, g.x, g.z); touches.set(id, { kind: 'thing', ...g, o: best.o, i: best.i }); return; }
-    if (secrets.tap(view.aim(e.clientX, e.clientY).ray)) { touches.set(id, { kind: 'tap', ...g }); return; }
+    let best = { d: shore.depth(g.x, g.z) > 0 ? .55 : .65 }; for (const o of things) { if (o.worn || o.fly) continue; const n = o.d.near(g.x, g.z), d = n.d - (o.treasure || o.flat ? .2 : 0); if (d < best.d) best = { d, i: n.i, o }; }
+    if (best.o) { best.o.d.hold(best.i, g.x, g.z); touches.set(id, { kind: 'thing', ...g, o: best.o, i: best.i, sx: g.x, sz: g.z }); return; }
+    if (secrets.tap(view.aim(e.clientX, e.clientY).ray) || pondlife.tap(view.ray.ray, g.x, g.z)) { touches.set(id, { kind: 'tap', ...g }); return; }
     if (shore.depth(g.x, g.z) > -.3) { shore.grab(id, side(g.x), g.z); touches.set(id, { kind: 'sea', ...g, lx: g.x, lz: g.z, gone: 0, at: performance.now() }); sound.plop(); ripples.poke(g.x, g.z, .5, .035); for (let i = 0; i < 4; i++) addLoose(g.x + (rnd() - .5) * .6, g.z + (rnd() - .5) * .6, (rnd() - .5) * 2, (rnd() - .5) * 2, .07 + rnd() * .1); return; }
     if (popNear(g.x, g.z, .28)) { touches.set(id, { kind: 'pop', ...g }); return; }
     const i = pearls.findIndex(p => Math.hypot(p.m.position.x - g.x, p.m.position.z - g.z) < p.r * 1.25);
@@ -182,7 +192,7 @@
   function lift(e) {
     const f = touches.get(e.pointerId); if (!f) return; touches.delete(e.pointerId);
     if (f.kind === 'sea') { const big = shore.release(e.pointerId); if (big > .2) { sound.splash(big); ripples.poke(f.x, f.z, big * 1.4, .09); for (let i = 0; i < big * 26; i++) addLoose(f.x + (rnd() - .5) * 5, f.z + (rnd() - .8) * 1.4, (rnd() - .5) * 2, -3 * big - rnd() * 3, .08 + rnd() * .16); } }
-    else if (f.kind === 'thing') { f.o.d.drop(); offer(f.o); }
+    else if (f.kind === 'thing') { f.o.d.drop(); if (!offer(f.o) && f.o.open && Math.hypot(f.x - f.sx, f.z - f.sz) < .3) pondlife.touchLily(f.o); }
     else if (f.kind === 'pearl') { const q = f.p.m.position; if (!f.moved && tool === 'pearl') { scene.remove(f.p.m); pearls.splice(pearls.indexOf(f.p), 1); sound.pop(); } else if (shore.depth(q.x, q.z) < 0) { rings.push({ x: q.x, y: up(q.z), inner: f.p.r * .96, r: f.p.r * .9, to: f.p.r + 1.2, glow: 1 }); sound.bell(f.p.r); } }
     else if (f.kind === 'sand') { drag(f, .12); if (!f.dir) ground.ring(f.ax, f.ay, .34, 0, .46); else if (!flower) secrets.drew(f.line);   /* a tap leaves a fingertip dimple */ }
   }
@@ -235,7 +245,7 @@
     t += dt; const gather = fingers(dt); shore.step(dt);
     for (let i = rings.length - 1; i >= 0; i--) { const g = rings[i]; g.r = g.quick ? g.to : Math.min(g.to, g.r + 1.5 * dt); ground.ring(g.x, g.y, g.r, g.inner, .24, g.glow); if (g.r >= g.to) rings.splice(i, 1); }
     for (const p of pearls) { p.grow = Math.min(1, p.grow + dt * 3); const k = p.grow, b = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, r = p.r * Math.max(.05, b); p.m.scale.setScalar(r); p.m.position.y = p.r * .34 + Math.max(0, shore.depth(p.m.position.x, p.m.position.z)) * 0; }
-    ground.step(dt, t, shore); ripples.step(dt); moveThings(dt); moveFoam(dt); movePal(dt); secrets.step(dt, t); if (place.tick) place.tick(t, dt, view.look.uNight.value); view.light(dt, place.lamps); view.place(t); sound.update(dt, { push: shore.push, fall: shore.fall, stir, rake: raking, gather, across: clamp(rakeX / view.room, -1, 1), grain: tool === 'finger' ? 1.45 : [1.2, 1, .8][size] });
+    ground.step(dt, t, shore); ripples.step(dt); moveThings(dt); moveFoam(dt); movePal(dt); secrets.step(dt, t); pondlife.step(dt, t); if (place.tick) place.tick(t, dt, view.look.uNight.value); view.light(dt, place.lamps); view.place(t); sound.update(dt, { push: shore.push, fall: shore.fall, stir, rake: raking, gather, across: clamp(rakeX / view.room, -1, 1), grain: tool === 'finger' ? 1.45 : [1.2, 1, .8][size] });
   }
   function frame(now) {
     const real = (now - last) / 1000 || .016; last = now; tick(Math.min(.05, real)); view.draw();
@@ -244,10 +254,11 @@
   }
   try { if (localStorage.getItem('tg-pal') === '0') { P.on = false; P.size = 0; press($('#pal'), false); } } catch {}
   /* ---------- Going somewhere ---------- */
-  const secrets = new TG.Secrets({ scene, view, shore, ground, sound, touches, things, pearls, seaY, addThing, dropThing, time: () => t, place: () => place, solids: () => place.solids, room: () => view.room, cheer: s => { if (P.on && P.nap < .5) P.joy = Math.max(P.joy, s); } });
+  const lend = { scene, view, shore, ground, ripples, sound, touches, things, pearls, seaY, addThing, dropThing, addLoose, time: () => t, place: () => place, solids: () => place.solids, room: () => view.room, cheer: s => { if (P.on && P.nap < .5) P.joy = Math.max(P.joy, s); } };
+  const secrets = new TG.Secrets(lend), pondlife = new TG.Pondlife({ ...lend, burst: (...a) => secrets.burst(...a) });
   function arrive(name) {
     if (P.hat) takeOff(); open(name); stock(name); ground.wipe(); while (pearls.length) scene.remove(pearls.pop().m); rings.length = 0; firstPattern(); for (const [x, z, r, n] of STONES[name]) addPearl(x, z, r, n); rings.splice(0).forEach(g => ground.ring(g.x, g.y, g.to, g.inner, .24, 0));
-    Object.assign(P, { x: 6.9, z: -4.2, tx: 6.9, tz: -4.2, face: -.35, wait: 4, joy: 0 }); P.x = P.tx = Math.min(P.x, view.room); secrets.newPlace(); view.light(1, place.lamps, true); document.querySelectorAll('[data-place]').forEach(b => press(b, b.dataset.place === name)); $('#place use').setAttribute('href', '#i-' + name); $('#pal use').setAttribute('href', '#f-' + name);
+    Object.assign(P, { x: 6.9, z: -4.2, tx: 6.9, tz: -4.2, face: -.35, wait: 4, joy: 0 }); P.x = P.tx = Math.min(P.x, view.room); secrets.newPlace(); pondlife.visit(name); view.light(1, place.lamps, true); document.querySelectorAll('[data-place]').forEach(b => press(b, b.dataset.place === name)); $('#place use').setAttribute('href', '#i-' + name); $('#pal use').setAttribute('href', '#f-' + name);
   }
   let going = false;
   function go(name) {
@@ -256,5 +267,5 @@
   }
   document.querySelectorAll('[data-place]').forEach(b => b.onclick = () => go(b.dataset.place));
   let start = 'palace'; try { start = localStorage.getItem('tg-place') || start; } catch {} if (!PLACES[start]) start = 'palace';
-  arrive(start); setSky('day'); view.light(1, place.lamps, true); drawSongs(); wake(); requestAnimationFrame(frame); TG.game = { view, shore, touches, P, pearls, things, loose, piles, tick, secrets, go, offer, get here() { return here; } };
+  arrive(start); setSky('day'); view.light(1, place.lamps, true); drawSongs(); wake(); requestAnimationFrame(frame); TG.game = { view, shore, touches, P, pearls, things, loose, piles, tick, secrets, pondlife, go, offer, get here() { return here; } };
 })();
