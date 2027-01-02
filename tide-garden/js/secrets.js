@@ -88,7 +88,7 @@
 
     /* ---------- A quiet sea at night has visitors ---------- */
     moveJellies(dt, t) {
-      const { g } = this, night = g.view.goal === 'night', sea = [...g.touches.values()].some(f => f.kind === 'sea'); this.quiet = night && !sea && g.shore.push < 3 ? this.quiet + dt : night ? Math.max(0, Math.min(this.quiet, 9) - dt * (sea ? 1 : 3)) : 0; const out = night && this.quiet > 9;
+      const { g } = this, night = g.view.goal === 'night' && !g.shore.full /* not in with the koi */, sea = [...g.touches.values()].some(f => f.kind === 'sea'); this.quiet = night && !sea && g.shore.push < 3 ? this.quiet + dt : night ? Math.max(0, Math.min(this.quiet, 9) - dt * (sea ? 1 : 3)) : 0; const out = night && this.quiet > 9;
       if (out && !this.jellies.length) for (let i = 0; i < 5; i++) { const m = TG.treasures.jelly(); m.visible = false; g.scene.add(m); this.jellies.push({ m, i, size: 0, x: 0, z: 0, vx: 0, vz: 0, shine: 0, seed: rnd() * 9 }); }
       this.jellies.forEach((j, i) => {
         const want = (out ? this.quiet > 9 + i * 1.6 : j.size > .5 && night && this.quiet > 5) ? 1 : 0; if (j.size < .02) { j.m.visible = false; if (!want) { j.size = 0; return; } j.x = (i - 2) / 2.6 * g.room() + (rnd() - .5) * 2; j.z = NEAR - g.shore.at(j.x) + 1.8 + rnd() * 2.2; j.vx = j.vz = 0; }

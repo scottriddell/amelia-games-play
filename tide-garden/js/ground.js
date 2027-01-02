@@ -151,21 +151,23 @@
 
   /* Ripples from stirring: a tiny pond that remembers two moments of water */
   class Ripples {
-    constructor(renderer) {
-      this.r = renderer; const make = () => new T.WebGLRenderTarget(330, 284, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false });
-      this.t = [make(), make()]; this.pokes = []; this.out = { value: null };
-      this.u = { uPrev: { value: null }, uPoke: { value: new T.Vector4(9, 9, 0, 0.03) } };
+    /* w, h: how finely it remembers. near, tall, wide: the stretch of water it covers. ratio: tall / wide, so pokes are round.
+       keep: how slowly rings fade. batch: pokes per small step (the koi pond needs lots, for rain). */
+    constructor(renderer, { w = 330, h = 284, wide = WORLD.w, tall = WORLD.d, near = WORLD.d / 2 + .35 * WORLD.d, ratio = .86, keep = .985, batch = 1 } = {}) {
+      this.r = renderer; const make = () => new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false });
+      this.t = [make(), make()]; this.pokes = []; this.out = { value: null }; Object.assign(this, { wide, tall, near, batch });
+      this.u = { uPrev: { value: null }, uPoke: { value: Array.from({ length: batch }, () => new T.Vector4(9, 9, 0, 0.03)) } };
       this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new T.Scene();
       const q = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ uniforms: this.u, vertexShader: FULL, depthTest: false, depthWrite: false, toneMapped: false,
-        fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D uPrev; uniform vec4 uPoke; void main(){ vec2 t=1./vec2(330.,284.); vec4 s=texture2D(uPrev,vUv);
+        fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D uPrev; uniform vec4 uPoke[${batch}]; void main(){ vec2 t=1./vec2(${w}.,${h}.); vec4 s=texture2D(uPrev,vUv);
           float a=texture2D(uPrev,vUv+vec2(t.x,0.)).r+texture2D(uPrev,vUv-vec2(t.x,0.)).r+texture2D(uPrev,vUv+vec2(0.,t.y)).r+texture2D(uPrev,vUv-vec2(0.,t.y)).r;
-          float n=(s.r*2.-s.g+(a-4.*s.r)*.22)*.985; vec2 d=(vUv-uPoke.xy)*vec2(1.,.86); n+=uPoke.z*exp(-dot(d,d)/(uPoke.w*uPoke.w)); gl_FragColor=vec4(clamp(n,-1.5,1.5),s.r,0.,1.); }` }));
+          float n=(s.r*2.-s.g+(a-4.*s.r)*.22)*${keep}; for(int i=0;i<${batch};i++){ vec2 d=(vUv-uPoke[i].xy)*vec2(1.,${ratio}); n+=uPoke[i].z*exp(-dot(d,d)/(uPoke[i].w*uPoke[i].w)); } gl_FragColor=vec4(clamp(n,-1.5,1.5),s.r,0.,1.); }` }));
       q.frustumCulled = false; this.scene.add(q); for (const t of this.t) { renderer.setRenderTarget(t); renderer.clear(); } renderer.setRenderTarget(null); this.out.value = this.t[0].texture;
     }
-    poke(x, z, force, size = 0.03) { if (this.pokes.length < 6) this.pokes.push([x / WORLD.w + 0.5, ((WORLD.d / 2 - z) / WORLD.d + 0.35) , force, size]); }
+    poke(x, z, force, size = 0.03) { if (this.pokes.length < 6 * this.batch) this.pokes.push([x / this.wide + 0.5, (this.near - z) / this.tall, force, size]); }
     /* a steady 120 small steps a second, so ripples move the same on every screen */
     step(dt) {
-      this.owed = Math.min(3, (this.owed || 0) + dt * 120); for (; this.owed >= 1; this.owed--) { const p = this.pokes.shift() || [9, 9, 0, 0.03]; this.u.uPoke.value.set(...p); this.u.uPrev.value = this.t[0].texture; this.r.setRenderTarget(this.t[1]); this.r.render(this.scene, this.cam); this.t.reverse(); }
+      this.owed = Math.min(3, (this.owed || 0) + dt * 120); for (; this.owed >= 1; this.owed--) { for (const v of this.u.uPoke.value) v.set(...(this.pokes.shift() || [9, 9, 0, 0.03])); this.u.uPrev.value = this.t[0].texture; this.r.setRenderTarget(this.t[1]); this.r.render(this.scene, this.cam); this.t.reverse(); }
       this.r.setRenderTarget(null); this.out.value = this.t[0].texture;
     }
   }

@@ -91,7 +91,8 @@
       for (const d of this.flies) if (ray.distanceToPoint(at.set(d.x, d.y, d.z)) < .5) { d.down = false; d.perch = null; d.vy = 3.5; this.g.sound.note(5 + d.i, .06, 1.8); return true; }
       const f = this.koi.find(q => Math.hypot(q.x - x, q.z - z) < .75); if (f) this.leap(f); return false;
     }
-    step(dt, t) { if (!this.on) return; this.dance = Math.max(0, this.dance - dt); this.moveKoi(dt, t); this.moveFlies(dt, t); this.moveLilies(dt); }
+    /* the koi pond has lilies too, but its own koi and no dragonflies */
+    step(dt, t) { this.dance = Math.max(0, this.dance - dt); this.moveLilies(dt); if (!this.on) return; this.moveKoi(dt, t); this.moveFlies(dt, t); }
   }
   TG.Pondlife = Pondlife;
 })();

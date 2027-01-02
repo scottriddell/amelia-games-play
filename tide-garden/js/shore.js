@@ -16,6 +16,7 @@
       this.grabs = new Map();
       this.time = 0; this.push = 0; this.fall = 0;
       this.calm = 0;   // 1 at the lily pond: a held finger hardly draws the water back (fish are coming to it), and a wave takes longer to gather
+      this.full = false;   // true at the koi pond, which is all water: no beach, no waves, and everything floats
       this.whirl = { x: 0, z: 0, power: 0, goal: 0, way: 1, angle: 0 };
     }
     /* Rubbing circles winds up a whirlpool. Nothing keeps it going, so it fades a few seconds after the finger stops. */
@@ -27,7 +28,7 @@
       return [(-dz / d * round - dx / d * inward) * k, (dx / d * round - dz / d * inward) * k];
     }
     index(x) { return clamp((x / WORLD.w + 0.5) * (N - 1), 0, N - 1); }
-    at(x, list = this.reach) { const u = this.index(x), i = Math.floor(u), j = Math.min(N - 1, i + 1); return list[i] + (list[j] - list[i]) * (u - i); }
+    at(x, list = this.reach) { if (this.full) return list === this.vel ? 0 : 40; const u = this.index(x), i = Math.floor(u), j = Math.min(N - 1, i + 1); return list[i] + (list[j] - list[i]) * (u - i); }
     speedAt(x) { return this.at(x, this.vel); }
     /* Is this spot under water? Positive means how deep into the sea it is. */
     depth(x, z) { return this.at(x) - (WORLD.d / 2 - z); }
@@ -53,7 +54,7 @@
     bump(i, x, wide) { const d = (i / (N - 1) - 0.5) * WORLD.w - x; return Math.exp(-(d * d) / (wide * wide)); }
 
     step(dt) {
-      dt = Math.min(dt, 0.05); this.time += dt; const sub = 5, h = dt / sub, rest = this.resting(), r = this.reach, v = this.vel;
+      dt = Math.min(dt, 0.05); this.time += dt; if (this.full) { this.push = this.fall = 0; return this.wind(dt); } const sub = 5, h = dt / sub, rest = this.resting(), r = this.reach, v = this.vel;
       for (const g of this.grabs.values()) {
         g.still += dt; if (g.still > 0.3) { g.charge = Math.min(1, g.charge + dt / (2 + 2.5 * this.calm)); g.vy = 0; } else g.charge = Math.max(0, g.charge - dt * 0.5);
         g.goal = clamp(g.edge0 + (g.y - g.y0) - g.charge * (3 - 2.6 * this.calm), LOW, HIGH);
@@ -70,7 +71,9 @@
         for (let i = 0; i < N; i++) r[i] += v[i] * h;
       }
       let up = 0, down = 0; for (let i = 0; i < N; i++) { if (v[i] > 0) up += v[i]; else down -= v[i]; }
-      this.push = up / N; this.fall = down / N;
+      this.push = up / N; this.fall = down / N; this.wind(dt);
+    }
+    wind(dt) {
       const w = this.whirl; w.power += (w.goal - w.power) * (1 - Math.exp(-dt * (w.goal > w.power ? 1.1 : 0.45))); w.goal = Math.max(0, w.goal - dt * 0.7);
       if (this.depth(w.x, w.z) < 0.8) w.goal = 0; w.angle += w.way * dt * (1.5 + w.power * 4.5);
     }

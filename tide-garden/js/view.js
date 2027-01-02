@@ -21,7 +21,9 @@
       this.hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1); this.scene.add(this.sun, this.sun.target, this.hemi); this.scene.background = this.now.back.clone(); this.scene.fog = new T.Fog(0xffffff, 24, 52);
       const pm = new T.PMREMGenerator(r); this.scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture;
       this.lamps = [-3.5, 3.5].map(x => { const p = new T.PointLight(0xffb45e, 0, 9 * K, 1.6); p.position.set(x * K, 1.1 * K, -5.5 * K); this.scene.add(p); return p; });
-      this.look = { uSandCol: { value: this.now.sand }, uSandDeep: { value: this.now.sandDeep }, uShallow: { value: this.now.shallow }, uDeep: { value: this.now.deep }, uFoam: { value: this.now.foam }, uGlow: { value: this.now.glow }, uSunCol: { value: new T.Color() }, uSunDir: { value: new T.Vector3() }, uAmb: { value: this.now.amb }, uNight: { value: 0 }, uPond: { value: 0 }, uPools: { value: Array.from({ length: 4 }, () => new T.Vector3()) } };
+      /* up: how steeply we look down. gloom and flash: storm light. under: draws what lies beneath the koi pond's water, first. */
+      this.up = .69; this.gloom = 0; this.flash = 0; this.under = null;
+      this.look = { uSky: { value: this.now.sky }, uBack: { value: this.now.back }, uGloom: { value: 0 }, uFlash: { value: 0 }, uSandCol: { value: this.now.sand }, uSandDeep: { value: this.now.sandDeep }, uShallow: { value: this.now.shallow }, uDeep: { value: this.now.deep }, uFoam: { value: this.now.foam }, uGlow: { value: this.now.glow }, uSunCol: { value: new T.Color() }, uSunDir: { value: new T.Vector3() }, uAmb: { value: this.now.amb }, uNight: { value: 0 }, uPond: { value: 0 }, uPools: { value: Array.from({ length: 4 }, () => new T.Vector3()) } };
       this.makeFinish(); this.ray = new T.Raycaster(); /* tablets and phones have very fine screens and no fan, so they get slightly softer edges and stay cool */
       this.touch = matchMedia('(pointer: coarse)').matches; this.scale = Math.min(devicePixelRatio || 1, this.touch ? 1.45 : 1.75); if (this.touch) this.sun.shadow.mapSize.set(1536, 1536); this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.size();
     }
@@ -47,7 +49,7 @@
       /* Step back on tall screens so there is always a good width of beach to play on */
       const a = w / h; this.cam.aspect = a; const half = Math.tan(T.MathUtils.degToRad(15)); this.far = Math.max(BACK, (a < .6 ? 12 : 16) / (2 * half * a) + 2); this.scene.fog.near = this.far + 6 * K; this.scene.fog.far = this.far + 38 * K; this.cam.updateProjectionMatrix(); this.place(0);
     }
-    place(t) { const s = this.still ? 0 : 1, d = this.far, up = .69, k = Math.sqrt(1 - up * up), at = -.7 * K - (d - BACK) * .25; this.cam.position.set(Math.sin(t * .11) * .22 * s, d * up, at + d * k + Math.sin(t * .083) * .12 * s); this.cam.lookAt(0, 0, at); this.cam.updateMatrixWorld(); }
+    place(t) { const s = this.still ? 0 : 1, d = this.far, up = this.up, k = Math.sqrt(1 - up * up), at = -.7 * K - (d - BACK) * .25; this.cam.position.set(Math.sin(t * .11) * .22 * s, d * up, at + d * k + Math.sin(t * .083) * .12 * s); this.cam.lookAt(0, 0, at); this.cam.updateMatrixWorld(); }
     /* Where a finger is touching the ground */
     ground(px, py, y = 0) { this.aim(px, py); const o = this.ray.ray.origin, d = this.ray.ray.direction, k = (y - o.y) / d.y; return { x: o.x + d.x * k, z: o.z + d.z * k }; }
     aim(px, py) { this.ray.setFromCamera(new T.Vector2(px / this.w * 2 - 1, 1 - py / this.h * 2), this.cam); return this.ray; }
@@ -57,13 +59,14 @@
     get room() { return Math.max(1.5, this.far * .268 * this.cam.aspect - 1.5); }
     light(dt, lamps, jump) {
       const g = this.palette[this.goal], n = this.now, k = jump ? 1 : 1 - Math.exp(-dt * 1.6); for (const c of COLORS) n[c].lerp(g[c], k); for (const c of NUMS) n[c] += (g[c] - n[c]) * k; n.dir.lerp(new T.Vector3(...g.dir), k);
-      this.sun.color.copy(n.sun); this.sun.intensity = n.power; this.sun.position.copy(n.dir).multiplyScalar(2.6); this.hemi.color.copy(n.sky); this.hemi.groundColor.copy(n.floor); this.hemi.intensity = n.fill; this.scene.environmentIntensity = n.env; this.scene.background.copy(n.back); this.scene.fog.color.copy(n.back); this.r.toneMappingExposure = n.expo;
-      this.look.uSunCol.value.copy(n.sun).lerp(this.white, .5).multiplyScalar(.72 * n.sea); this.look.uSunDir.value.copy(n.dir).normalize(); this.look.uNight.value = n.night; for (const l of this.lamps) l.intensity = n.lamp * 11;
+      const dim = this.gloom, lamp = n.lamp + dim * 1.3; this.look.uGloom.value = dim; this.look.uFlash.value = this.flash;
+      this.sun.color.copy(n.sun); this.sun.intensity = n.power * (1 - .6 * dim); this.sun.position.copy(n.dir).multiplyScalar(2.6); this.hemi.color.copy(n.sky); this.hemi.groundColor.copy(n.floor); this.hemi.intensity = n.fill * (1 - .3 * dim) + this.flash * 1.5; this.scene.environmentIntensity = n.env; this.scene.background.copy(n.back); this.scene.fog.color.copy(n.back); this.r.toneMappingExposure = n.expo;
+      this.look.uSunCol.value.copy(n.sun).lerp(this.white, .5).multiplyScalar(.72 * n.sea * (1 - .55 * dim)); this.look.uSunDir.value.copy(n.dir).normalize(); this.look.uNight.value = n.night; for (const l of this.lamps) l.intensity = lamp * 11;
       /* only the middle two have real lights, which cost a lot, so the outer two get a stronger painted pool */
-      lamps.forEach((l, i) => { const ring = 1 + (l.userData.ring || 0) * 1.6; l.userData.glow.emissiveIntensity = (.5 + n.lamp * .9) * ring; this.look.uPools.value[i].set(l.position.x * K, l.position.z * K, Math.max(0, n.lamp - .6) * (i < 2 ? .05 : .5) * ring); });
+      lamps.forEach((l, i) => { const ring = 1 + (l.userData.ring || 0) * 1.6; l.userData.glow.emissiveIntensity = (.5 + lamp * .9) * ring; this.look.uPools.value[i].set(l.position.x * K, l.position.z * K, Math.max(0, lamp - .6) * (i < 2 ? .05 : .5) * ring); });
     }
     draw() {
-      const r = this.r, pass = (m, to) => { this.quad.material = m; r.setRenderTarget(to); r.render(this.stage, this.flat); }; r.setRenderTarget(this.pic); r.render(this.scene, this.cam); this.fu.uPic.value = this.pic.texture;
+      const r = this.r, pass = (m, to) => { this.quad.material = m; r.setRenderTarget(to); r.render(this.stage, this.flat); }; if (this.under) this.under(); r.setRenderTarget(this.pic); r.render(this.scene, this.cam); this.fu.uPic.value = this.pic.texture;
       pass(this.bright, this.g1); this.fu.uGlowTex.value = this.g1.texture; this.fu.uDir.value.set(1 / this.g1.width, 0); pass(this.blur, this.g2); this.fu.uGlowTex.value = this.g2.texture; this.fu.uDir.value.set(0, 1 / this.g1.height); pass(this.blur, this.g1); this.fu.uGlowTex.value = this.g1.texture; pass(this.finish, null);
     }
   }
