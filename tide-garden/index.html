@@ -22,14 +22,24 @@
   .dock a { color: inherit; touch-action: manipulation; }
   .dock button, .dock a { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; transition: background .25s, color .25s, transform .15s; }
   .dock button:active { transform: scale(.92); }
-  .dock button[aria-pressed="true"], #songs button[aria-pressed="true"] { background: var(--on); color: var(--on-ink); }
+  .dock button[aria-pressed="true"], #songs button[aria-pressed="true"], #places button[aria-pressed="true"] { background: var(--on); color: var(--on-ink); }
   button:focus-visible, a:focus-visible { outline: 3px solid #1b8d97; outline-offset: 2px; }
   svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
-  #songs { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 74px); right: max(12px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); overflow: auto; padding: 8px; border-radius: 28px; background: var(--paper); display: grid; gap: 2px; }
-  #songs button { min-height: 50px; padding: 0 18px; border-radius: 25px; text-align: left; }
+  #sizes { left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 74px); }
+  #sizes button { width: 46px; height: 46px; }
+  #sizes i { display: block; border-radius: 50%; background: currentColor; width: var(--dot); height: var(--dot); }
+  #veil { position: fixed; inset: 0; background: #fbe6df; opacity: 0; pointer-events: none; transition: opacity .45s; }
+  #veil.on { opacity: 1; pointer-events: auto; }
+  body[data-sky="night"] #veil { background: #2b2a66; }
+  #songs, #places { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 74px); right: max(12px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); overflow: auto; padding: 8px; border-radius: 28px; background: var(--paper); display: grid; gap: 2px; }
+  #songs button, #places button { min-height: 50px; padding: 0 18px; border-radius: 25px; text-align: left; }
+  #songs button, #places button { display: flex; align-items: center; gap: 12px; }
+  #songs svg { width: 26px; height: 26px; flex: none; }
+  #places button { min-height: 64px; }
   #songs button.playing:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--on) 22%, transparent); }
   #oops { position: fixed; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; background: #fbe0dc; }
-  @media (max-width: 620px) { .dock button, .dock a { width: 48px; height: 48px; } svg { width: 29px; height: 29px; } #room { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); } #songs { top: auto; bottom: 78px; } }
+  @media (max-width: 620px) { .dock button, .dock a { width: 48px; height: 48px; } svg { width: 29px; height: 29px; } #room { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); } #songs, #places { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px); } #sizes { top: calc(max(12px, env(safe-area-inset-top)) + 66px); } }
+  @media (prefers-reduced-motion: reduce) { #veil { transition: none; } }
 </style>
 </head>
 <body data-sky="day">
@@ -38,24 +48,50 @@
 <div class="dock" id="tools" role="group" aria-label="Sand tools">
   <a id="home" hidden aria-label="Back to all games"><svg viewBox="0 0 32 32"><path d="M5 16 16 6l11 10M8.500 13.500V26h15V13.500M13.500 26v-7h5v7"/></svg></a>
   <button data-tool="rake" aria-pressed="true" aria-label="Rake"><svg viewBox="0 0 32 32"><path d="M16 4v14M5 18h22M5 18v8M10.500 18v8M16 18v8M21.500 18v8M27 18v8"/></svg></button>
-  <button data-tool="finger" aria-pressed="false" aria-label="Draw with one finger"><svg viewBox="0 0 32 32"><path d="M5 23c5-14 8 6 13-5s6-3 9-9"/></svg></button>
+  <button data-tool="finger" aria-pressed="false" aria-label="Draw with one finger"><svg viewBox="0 0 32 32"><path d="M4 22c6 0 14-4 14-11 0-4-5.500-4-5.500 0 0 7 7 11 15.500 8"/></svg></button>
   <button data-tool="pearl" aria-pressed="false" aria-label="Pearls"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M11 14c.6-2 2-3.300 4-3.800"/></svg></button>
   <button id="flower" aria-pressed="false" aria-label="Flower patterns"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="3"/><path d="M16 13c-4-4-3-9 0-9s4 5 0 9M19 16c4-4 9-3 9 0s-5 4-9 0M16 19c4 4 3 9 0 9s-4-5 0-9M13 16c-4 4-9 3-9 0s5-4 9 0"/></svg></button>
 </div>
 
-<div class="dock" id="room" role="group" aria-label="Friend, light and sound">
-  <button id="pal" aria-pressed="true" aria-label="Axolotl friend"><svg viewBox="0 0 32 32"><path d="M8 17c0-5 3.500-8 8-8s8 3 8 8-3.500 7.500-8 7.500S8 22 8 17zM8 13 4 10M7.500 17H3M8 20.500 4.500 23M24 13l4-3M24.500 17H29M24 20.500l3.500 2.500M13.500 20c1.500 1.300 3.500 1.300 5 0"/><path d="M12 16v.1M20 16v.1" stroke-width="3.600"/></svg></button>
+<div class="dock" id="sizes" role="group" aria-label="Size">
+  <button data-size="0" aria-pressed="false" aria-label="Small"><i style="--dot:9px"></i></button>
+  <button data-size="1" aria-pressed="true" aria-label="Medium"><i style="--dot:17px"></i></button>
+  <button data-size="2" aria-pressed="false" aria-label="Large"><i style="--dot:27px"></i></button>
+</div>
+
+<svg hidden>
+  <symbol id="i-palace" viewBox="0 0 32 32"><path d="M16 27C9 24 5 18 5 13c2-5 5-7 11-7s9 2 11 7c0 5-4 11-11 14zM16 27V7M16 27 9.500 8.500M16 27l6.500-18.500"/></symbol>
+  <symbol id="i-cove" viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M8 12.500V26h16V12.500M13.500 26v-7h5v7"/></symbol>
+  <symbol id="i-garden" viewBox="0 0 32 32"><path d="M3 15c5-1 8-4 10-8h6c2 4 5 7 10 8zM8 15v11M24 15v11M4 26h24M13 26v-6h6v6"/></symbol>
+  <symbol id="f-palace" viewBox="0 0 32 32"><path d="M8 17c0-5 3.500-8 8-8s8 3 8 8-3.500 7.500-8 7.500S8 22 8 17zM8 13 4 10M7.500 17H3M8 20.500 4.500 23M24 13l4-3M24.500 17H29M24 20.500l3.500 2.500M13.500 20c1.500 1.300 3.500 1.300 5 0"/><path d="M12 16v.1M20 16v.1" stroke-width="3.600"/></symbol>
+  <symbol id="f-cove" viewBox="0 0 32 32"><path d="M4 21c0-7 4-12 9.500-12S23 14 23 21zM13.500 9 10 15l3.500 6 3.500-6zM7.500 21v4M19 21v4M23 20c-.5-4 1-7 3.500-7s3.500 2 3 4.500-2.500 3.500-6.500 3.500"/><path d="M26.800 16.500v.1" stroke-width="3"/></symbol>
+  <symbol id="f-garden" viewBox="0 0 32 32"><path d="M7 18c0-5 4-8 9-8s9 3 9 8-4 8-9 8-9-3-9-8zM8 13.500C5 11 5 7 7 6.500s4.500 1.500 5.500 4M24 13.500c3-2.500 3-6.500 1-7s-4.500 1.500-5.500 4M11 23.500c0-3 2-4.500 5-4.500s5 1.500 5 4.500"/><path d="M12 16v.1M20 16v.1" stroke-width="3.600"/><path d="M16 21.500v.1" stroke-width="3.200"/></symbol>
+</svg>
+
+<div class="dock" id="room" role="group" aria-label="Place, friend, light and sound">
+  <button id="place" aria-expanded="false" aria-controls="places" aria-label="Go somewhere else"><svg viewBox="0 0 32 32"><use href="#i-palace"/></svg></button>
+  <button id="pal" aria-pressed="true" aria-label="Animal friend"><svg viewBox="0 0 32 32"><use href="#f-palace"/></svg></button>
   <button id="sky"><svg viewBox="0 0 32 32" data-sky="day"><circle cx="16" cy="16" r="5.500"/><path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.500 7.500l2 2M22.500 22.500l2 2M24.500 7.500l-2 2M9.500 22.500l-2 2"/></svg><svg viewBox="0 0 32 32" data-sky="dusk" hidden><path d="M4 22h24M9 22a7 7 0 0 1 14 0M16 8v3M6 14l2 1.500M26 14l-2 1.500M10 27h12"/></svg><svg viewBox="0 0 32 32" data-sky="night" hidden><path d="M25 19.500A10 10 0 1 1 13 6.500a8 8 0 0 0 12 13z"/></svg></button>
   <button id="music" aria-expanded="false" aria-controls="songs" aria-label="Songs"><svg viewBox="0 0 32 32"><path d="M12 24V8l14-3v16"/><ellipse cx="8.500" cy="24" rx="3.500" ry="3"/><ellipse cx="22.500" cy="21" rx="3.500" ry="3"/></svg></button>
   <button id="fx" aria-pressed="true" aria-label="Sea and sand sounds"><svg viewBox="0 0 32 32"><path d="M3 12c4-5 7-5 11 0s7 5 11 0l4-3M3 21c4-5 7-5 11 0s7 5 11 0l4-3"/></svg></button>
 </div>
 <div id="songs" hidden></div>
+<div id="places" hidden>
+  <button data-place="palace" aria-pressed="true"><svg viewBox="0 0 32 32"><use href="#i-palace"/></svg>Shell palace</button>
+  <button data-place="cove" aria-pressed="false"><svg viewBox="0 0 32 32"><use href="#i-cove"/></svg>Sunny cove</button>
+  <button data-place="garden" aria-pressed="false"><svg viewBox="0 0 32 32"><use href="#i-garden"/></svg>Japanese garden</button>
+</div>
+<div id="veil"></div>
 <div id="oops" hidden><p>This browser can't draw the sea. Try the latest Safari, Chrome or Firefox.</p></div>
 
 <script src="vendor/three.js"></script>
 <script src="js/shore.js"></script>
 <script src="js/ground.js"></script>
 <script src="js/toys.js"></script>
+<script src="js/places.js"></script>
+<script src="js/treasures.js"></script>
+<script src="js/spy.js"></script>
+<script src="js/secrets.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/view.js"></script>
 <script src="js/game.js"></script>

@@ -30,7 +30,8 @@
     s.lineTo(w / 2, 0); s.closePath(); if (hole) s.holes.push(archPath(hole[0], hole[1], new T.Path())); return s;
   }
   function archPath(w, h, p) { p.moveTo(-w / 2, .001); p.lineTo(-w / 2, h); p.absarc(0, h, w / 2, Math.PI, 0, true); p.lineTo(w / 2, .001); p.closePath(); return p; }
-  const slab = (shape, depth, bevel = .12) => new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 5, curveSegments: 18 }).translate(0, 0, -depth / 2);
+  /* small: for little pieces used many times over, like roof shingles, which don't need fine edges */
+  const slab = (shape, depth, bevel = .12, small = false) => new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: small ? 2 : 5, curveSegments: small ? 4 : 18 }).translate(0, 0, -depth / 2);
   function archTrim(w, h, t, depth, mat) { const s = archPath(w + t * 2, h, new T.Shape()); s.holes.push(archPath(w, h, new T.Path())); return mesh(slab(s, depth, .07), mat); }
   /* A fan shell: ridged, and cupped a little */
   function fanShell(r, ribs = 9) {
@@ -49,7 +50,8 @@
   }
 
   function palace() {
-    const g = new T.Group(), pink = clay(0xf0a9ae), rose = clay(0xe58d98), cream = clay(0xf8e4cb), blush = clay(0xf7c3bf), glowMat = new T.MeshStandardMaterial({ color: 0xfff0cf, emissive: 0xffc46b, emissiveIntensity: .7, roughness: .6 }); g.userData.glow = glowMat;
+    const g = new T.Group(), pink = clay(0xf0a9ae), rose = clay(0xe58d98), cream = clay(0xf8e4cb), blush = clay(0xf7c3bf), glowMat = new T.MeshStandardMaterial({ color: 0xfff0cf, emissive: 0xffc46b, emissiveIntensity: .7, roughness: .6 });
+    g.userData.star = { x: 0, y: 1.6, z: -8.1 }; g.userData.solids = [[0, -7.4, 2.95], [-3.5, -5.9, .42], [3.5, -5.9, .42], [-8.6, -4.2, .4], [8.7, -4, .4]];
     const back = new T.Group(); back.position.z = -8.3; g.add(back);
     /* the middle arch, open to the dunes behind */
     back.add(mesh(slab(scallopWall(5.4, 2.7, 2.5, 7, [3, 2.1]), .75), pink, 0, .35, 0)); const trim = archTrim(3, 2.1, .34, 1.0, cream); trim.position.y = .35; back.add(trim);
@@ -71,7 +73,7 @@
     const beads = new T.InstancedMesh(ball(1, 1, 1, 1, 12), pearl(), spots.length), M = new T.Matrix4(); spots.forEach((p, i) => beads.setMatrixAt(i, M.makeScale(p[3], p[3], p[3]).setPosition(p[0], p[1], p[2]))); beads.castShadow = true; g.add(beads);
     /* lanterns */
     g.userData.lamps = []; for (const [x, z, k] of [[-3.5, -5.9, 1], [3.5, -5.9, 1], [-8.6, -4.2, .9], [8.7, -4.0, .9]]) {
-      const l = new T.Group(); l.position.set(x, 0, z); l.scale.setScalar(k); l.add(mesh(roundStep(.40, .16), brass()), mesh(roundStep(.3, .12), brass(), 0, .16), mesh(ball(.24, 1, 1.45, 1, 18), glowMat, 0, .68, 0, false), mesh(roundStep(.3, .1), brass(), 0, 1.0), mesh(ball(.2, 1, .7, 1, 14), brass(), 0, 1.12));
+      const l = new T.Group(); l.position.set(x, 0, z); l.scale.setScalar(k); l.add(mesh(roundStep(.40, .16), brass()), mesh(roundStep(.3, .12), brass(), 0, .16), mesh(ball(.24, 1, 1.45, 1, 18), l.userData.glow = glowMat.clone(), 0, .68, 0, false), mesh(roundStep(.3, .1), brass(), 0, 1.0), mesh(ball(.2, 1, .7, 1, 14), brass(), 0, 1.12));
       for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, r = mesh(new T.CylinderGeometry(.022, .022, .8, 6), brass(), Math.cos(a) * .29, .66, Math.sin(a) * .29); l.add(r); } const ring = mesh(new T.TorusGeometry(.13, .028, 8, 20), brass(), 0, 1.36); l.add(ring); g.add(l); g.userData.lamps.push(l);
     }
     /* soft dunes seen through the arch, and coral at the sides */
@@ -88,13 +90,15 @@
   function fuzz(target, geo, color, layers = 7, len = .05) {
     for (let i = 1; i <= layers; i++) {
       const k = i / layers, m = new T.MeshStandardMaterial({ color: new T.Color(color).lerp(new T.Color(0xffffff), .06 + k * .2), roughness: 1, envMapIntensity: .3 });
+      /* uHair: how far out this layer sits, how much it droops, how sparse it is. Every layer shares one shader, so the game starts faster. */
       m.onBeforeCompile = s => {
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', `vec3 transformed=position+normal*${(len * k).toFixed(4)}; transformed.y-=${(len * k * k * .25).toFixed(4)}; vO=position;`);
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+        s.uniforms.uHair = { value: new T.Vector3(len * k, len * k * k * .25, .34 + k * .36) };
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; uniform vec3 uHair;').replace('#include <begin_vertex>', 'vec3 transformed=position+normal*uHair.x; transformed.y-=uHair.y; vO=position;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; uniform vec3 uHair; float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
           float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
-          .replace('#include <clipping_planes_fragment>', `if(n3(vO*46.)<${(.34 + k * .36).toFixed(3)}) discard;`);
+          .replace('#include <clipping_planes_fragment>', 'if(n3(vO*46.)<uHair.z) discard;');
       };
-      m.customProgramCacheKey = () => 'fuzz' + i + len; const o = new T.Mesh(geo, m); o.receiveShadow = true; target.add(o);
+      m.customProgramCacheKey = () => 'fuzz'; const o = new T.Mesh(geo, m); o.receiveShadow = true; target.add(o);
     }
   }
   function axolotl() {
@@ -113,11 +117,21 @@
     const tail = new T.Group(); tail.position.set(0, .58, -.9); body.add(tail); const fin = new T.Shape(); fin.moveTo(.1, -.20); fin.bezierCurveTo(-.5, -.42, -1.1, -.36, -1.42, .10); fin.bezierCurveTo(-1.5, .34, -1.25, .52, -.95, .50); fin.bezierCurveTo(-.5, .52, -.1, .42, .1, .26); fin.closePath();
     tail.add(mesh(slab(fin, .05, .07).rotateY(-Math.PI / 2), frill)); const core = ball(.27, .62, .72, 2.4, 20); const tc = mesh(core, skin, 0, .03, -.48); tail.add(tc); fuzz(tc, core, LILAC, 5, .04);
     const legs = []; for (const [x, z] of [[-.46, .28], [.46, .28], [-.46, -.62], [.46, -.62]]) { const l = new T.Group(); l.position.set(x, .36, z); const lg = new T.CapsuleGeometry(.155, .16, 6, 14).translate(0, -.14, 0); l.add(mesh(lg, skin)); fuzz(l.children[0], lg, LILAC, 4, .035); for (let i = -1; i < 2; i++) l.add(mesh(ball(.062, 1, .7, 1.2, 10), felt(BELLY), i * .085, -.31, .13, false)); l.rotation.z = Math.sign(x) * .22; body.add(l); legs.push(l); }
-    Object.assign(root.userData, { body, head, tail, legs, smile }); root.scale.setScalar(1.05); return root;
+    Object.assign(root.userData, { body, head, tail, legs, smile, hat: crown, headTop: .62, headY: .82 }); root.scale.setScalar(1.05); return root;
   }
 
   /* ---------- Small things ---------- */
-  function puffGeometry() { const g = new T.SphereGeometry(1, 15, 10), p = g.attributes.position, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 3.1 + 1) * Math.sin(v.y * 3.3 + 2) * Math.sin(v.z * 3.2); v.multiplyScalar(1 + n * .14); p.setXYZ(i, v.x, v.y * .9, v.z); } g.computeVertexNormals(); return g; }
+  function puffGeometry() { const g = new T.SphereGeometry(1, 11, 8), p = g.attributes.position, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 3.1 + 1) * Math.sin(v.y * 3.3 + 2) * Math.sin(v.z * 3.2); v.multiplyScalar(1 + n * .14); p.setXYZ(i, v.x, v.y * .9, v.z); } g.computeVertexNormals(); return g; }
+  /* Flat felt things that float: a five-pointed maple leaf, and a cherry blossom */
+  function leaf(r, color) {
+    const s = new T.Shape(), at = (a, k) => [Math.sin(a) * r * k, Math.cos(a) * r * k], tips = [[-1.95, .62], [-1, .92], [0, 1], [1, .92], [1.95, .62]];
+    s.moveTo(...at(Math.PI, .3)); tips.forEach(([a, k], i) => { s.quadraticCurveTo(...at(a - .3, k * .62), ...at(a, k)); s.quadraticCurveTo(...at(a + .3, k * .62), ...(i < 4 ? at((a + tips[i + 1][0]) / 2, .42) : at(Math.PI, .3))); });
+    const g = new T.Group(); g.add(mesh(slab(s, r * .05, r * .07, true).rotateX(-Math.PI / 2), felt(color), 0, r * .09, 0), mesh(new T.CapsuleGeometry(r * .045, r * .5, 4, 8).rotateX(Math.PI / 2 - .12), felt(color), 0, r * .1, r * .55)); return g;
+  }
+  function blossom(r, color) {
+    const s = new T.Shape(); for (let i = 0; i <= 70; i++) { const a = i / 70 * TAU, k = Math.abs(Math.cos(a * 2.5)), R = r * (.42 + .56 * k ** .55 - .13 * Math.max(0, k - .93) / .07), x = Math.sin(a) * R, y = Math.cos(a) * R; i ? s.lineTo(x, y) : s.moveTo(x, y); } s.closePath();
+    const g = new T.Group(); g.add(mesh(slab(s, r * .05, r * .07, true).rotateX(-Math.PI / 2), felt(color), 0, r * .09, 0), mesh(ball(r * .2, 1, .6, 1, 12), felt(0xe9b85c), 0, r * .18, 0)); return g;
+  }
   /* A felt ribbon that is re-shaped every frame to follow its points */
   class Ribbon {
     constructor(links, color, wide, frilly) {
@@ -135,7 +149,7 @@
       this.g.attributes.position.needsUpdate = true; this.g.computeVertexNormals();
     }
   }
-  function goldRake() { const g = new T.Group(), m = brass(); g.add(mesh(new T.CapsuleGeometry(.12, 1.5, 8, 16).rotateZ(Math.PI / 2), m, 0, .46, 0)); for (let i = 0; i < 7; i++) g.add(mesh(new T.CapsuleGeometry(.072, .28, 6, 10), m, -.72 + i * .24, .22, 0)); const h = mesh(new T.CapsuleGeometry(.1, 1.7, 8, 14).translate(0, .95, 0), clay(0xf7c3bf), 0, .46, 0); h.rotation.x = .8; g.add(h); g.add(mesh(ball(.17, 1, 1, 1, 16), m, 0, .5, .03), mesh(ball(.2), pearl(), 0, .46 + Math.cos(.8) * 1.98, Math.sin(.8) * 1.98)); return g; }
+  function goldRake(teeth) { const g = new T.Group(), m = brass(), half = (teeth - 1) * .12; g.add(mesh(new T.CapsuleGeometry(.12, half * 2 + .06, 8, 16).rotateZ(Math.PI / 2), m, 0, .46, 0)); for (let i = 0; i < teeth; i++) g.add(mesh(new T.CapsuleGeometry(.072, .28, 6, 10), m, i * .24 - half, .22, 0)); const h = mesh(new T.CapsuleGeometry(.1, 1.7, 8, 14).translate(0, .95, 0), clay(0xf7c3bf), 0, .46, 0); h.rotation.x = .8; g.add(h); g.add(mesh(ball(.17, 1, 1, 1, 16), m, 0, .5, .03), mesh(ball(.2), pearl(), 0, .46 + Math.cos(.8) * 1.98, Math.sin(.8) * 1.98)); return g; }
 
-  TG.toys = { init() { clayBump = grainTexture(false); clayBump.repeat.set(.9, .9); feltBump = grainTexture(true); feltBump.repeat.set(3, 3); }, palace, axolotl, puffGeometry, fanShell, Ribbon, goldRake, pearl, felt, clay, brass, ball, mesh, rnd };
+  TG.toys = { init() { clayBump = grainTexture(false); clayBump.repeat.set(.9, .9); feltBump = grainTexture(true); feltBump.repeat.set(3, 3); }, palace, axolotl, puffGeometry, fanShell, leaf, blossom, Ribbon, goldRake, pearl, felt, clay, brass, ball, mesh, rnd, slab, archPath, archTrim, roundStep, lump, fuzz, scallopWall };
 })();

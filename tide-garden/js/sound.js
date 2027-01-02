@@ -11,17 +11,18 @@
     { id: 'singing-bowls', name: 'Singing bowls', when: 'night' },
   ];
   const LOUD = .75, MELT = 7, disk = location.protocol === 'file:';
-  let AC, out, sea, hiss, sand, hum, effects = true, decks = [], live = 0, mode = 'auto', when = 'day', current = null, onChange = () => {};
+  let hold = 0, AC, out, sea, hiss, sand, hum, effects = true, decks = [], live = 0, mode = 'auto', when = 'day', current = null, onChange = () => {};
 
   function start() {
-    if (AC) { if (AC.state !== 'running') AC.resume(); return; }
+    /* After the iPad has been locked, only a touch may start the music again */
+    if (AC) { if (AC.state !== 'running') AC.resume(); for (const d of decks) if (d.goal && d.el.paused) d.el.play().catch(() => {}); return; }
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return; AC = new Ctx(); out = AC.createDynamicsCompressor(); out.connect(AC.destination);
     const buf = AC.createBuffer(2, AC.sampleRate * 5, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = b * .97 + w * .03; d[i] = b * 5 + w * .12; } }
-    const line = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random() * 4); return { f: fl.frequency, g: g.gain }; };
+    const line = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; const pan = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); s.connect(fl).connect(g).connect(pan).connect(out); s.start(0, Math.random() * 4); return { f: fl.frequency, g: g.gain, pan: pan.pan }; };
     sea = line('lowpass', 420, .3); hiss = line('highpass', 3200, .2); sand = line('bandpass', 2100, .6); hum = line('bandpass', 180, 1.2);
     /* Two players, both started by this first touch, because iPads only allow sound that a touch began */
     decks = [0, 1].map(() => { const el = new Audio(); el.preload = 'auto'; const d = { el, v: 0, goal: 0 }; if (!disk) { d.gain = AC.createGain(); d.gain.gain.value = 0; AC.createMediaElementSource(el).connect(d.gain).connect(out); } else el.volume = 0; return d; });
-    if (mode !== 'off') { const first = pick(); load(decks[0], first); decks[0].goal = LOUD; current = first; live = 0; const spare = decks[1]; load(spare, next(first)); spare.el.pause(); onChange(); }
+    if (mode !== 'off') { const first = pick(); load(decks[0], first); decks[0].goal = LOUD; current = first; live = 0; const spare = decks[1]; spare.song = next(first); spare.el.src = `music/${spare.song.id}.mp3`; spare.el.play().then(() => { if (!spare.goal) spare.el.pause(); }).catch(() => {}); onChange(); }
   }
   const load = (d, s) => { d.song = s; d.el.src = `music/${s.id}.mp3`; d.el.play().catch(() => {}); };
   const pool = () => SONGS.filter(s => s.when === when), pick = () => mode === 'auto' ? pool()[0] : SONGS.find(s => s.id === mode) || SONGS[0];
@@ -35,13 +36,25 @@
   const SCALE = [392, 440, 523.25, 587.33, 659.25, 783.99];
   const api = {
     SONGS, start, choose, light, get mode() { return mode; }, get current() { return current; }, get effects() { return effects; }, set effects(v) { effects = v; }, set onChange(f) { onChange = f; },
-    bell: () => tone(SCALE[Math.floor(Math.random() * SCALE.length)], .1, 3),
+    /* little pearls ring high, big ones low */
+    bell: (r = .46) => tone(SCALE[Math.max(0, Math.min(5, Math.round((.9 - r) * 8)))], .09, 3, [[1, 1, 1], [2, .25, .6], [3.01, .07, .3]]),
+    purr: () => { tone(330, .045, .5, [[1, 1, 1], [1.5, .3, 1]], 392); setTimeout(() => tone(392, .04, .6, [[1, 1, 1], [1.5, .3, 1]], 440), 220); },
+    plop: () => tone(300 + Math.random() * 90, .05, .14, [[1, 1, 1]], 150),
+    /* a gathered wave breaking: a deep thump, and a long hush of foam */
+    splash(big) { if (!AC || !effects) return; const t = AC.currentTime; tone(92, .22 * big, .5, [[1, 1, 1]], 42); sea.g.cancelScheduledValues(t); sea.g.setTargetAtTime(.1 + .34 * big, t, .05); hiss.g.setTargetAtTime(.05 * big, t, .09); hold = t + .35; },
     pop: () => tone(420 + Math.random() * 380, .05, .09, [[1, 1, 1]], 1100 + Math.random() * 500),
+    note: (i, v = .08, secs = 2.4) => tone(SCALE[i % 6] * (i > 5 ? 2 : 1), v, secs),
+    chord: () => [0, 2, 4, 6].forEach((n, i) => setTimeout(() => api.note(n, .06, 3.4), i * 110)),
+    run: () => [0, 1, 2, 3, 4, 5, 6].forEach((n, i) => setTimeout(() => api.note(n, .045, 2.6), i * 120)),
+    found: () => [2, 4, 7].forEach((n, i) => setTimeout(() => api.note(n, .07, 2.8), i * 140)),
+    scuttle: () => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => tone(900 + (i % 2) * 260, .03, .05, [[1, 1, 1]]), i * 75)),
     chirp: () => { tone(620, .06, .16, [[1, 1, 1], [2, .2, 1]], 960); setTimeout(() => tone(780, .06, .2, [[1, 1, 1], [2, .2, 1]], 1240), 130); },
     update(dt, s) {
       if (!AC) return; const t = AC.currentTime, on = effects ? 1 : 0;
-      sea.g.setTargetAtTime(on * Math.min(.42, .04 + s.push * .075 + s.fall * .04), t, .3); sea.f.setTargetAtTime(280 + Math.min(1700, s.push * 330), t, .25);
-      hiss.g.setTargetAtTime(on * Math.min(.1, s.fall * .032 + s.stir * .006), t, .4); sand.g.setTargetAtTime(on * Math.min(.13, s.rake * .012), t, .07); hum.g.setTargetAtTime(on * s.gather * .5, t, .2); hum.f.setTargetAtTime(150 + s.gather * 260, t, .2);
+      if (t > hold) sea.g.setTargetAtTime(on * Math.min(.42, .04 + s.push * .075 + s.fall * .04), t, .3); sea.f.setTargetAtTime(280 + Math.min(1700, s.push * 330), t, .25);
+      hiss.g.setTargetAtTime(on * Math.min(.1, s.fall * .032 + s.stir * .006), t, .4); sand.g.setTargetAtTime(on * Math.min(.13, s.rake * .012), t, .07);
+      /* raking sounds like where, how fast and how wide: a big rake is lower and softer, one finger is higher */
+      sand.f.setTargetAtTime((1250 + Math.min(1500, s.rake * 130)) * s.grain, t, .09); if (sand.pan) sand.pan.setTargetAtTime(s.across * .6, t, .08); hum.g.setTargetAtTime(on * s.gather * .5, t, .2); hum.f.setTargetAtTime(150 + s.gather * 260, t, .2);
       const a = decks[live]; if (current && a && a.goal && a.el.duration && a.el.currentTime > a.el.duration - MELT) meltTo(next(current));
       for (const d of decks) { const step = dt / MELT * LOUD * 1.6; d.v = d.v < d.goal ? Math.min(d.goal, d.v + step) : Math.max(d.goal, d.v - step); if (d.gain) d.gain.gain.value = d.v; else d.el.volume = d.v; if (!d.v && !d.goal && !d.el.paused) d.el.pause(); }
     },

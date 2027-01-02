@@ -19,8 +19,9 @@
   class Ground {
     constructor(renderer) {
       this.r = renderer; this.w = Math.round(WORLD.w * PX); this.h = Math.round(WORLD.d * PX);
-      const make = () => new T.WebGLRenderTarget(this.w, this.h, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-      this.sand = [make(), make()]; this.wet = [make(), make()];
+      /* wetness is soft anyway, so it only needs half the detail */
+      const make = (k = 1) => new T.WebGLRenderTarget(Math.round(this.w * k), Math.round(this.h * k), { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+      this.sand = [make(), make()]; this.wet = [make(.5), make(.5)];
       this.edgeData = new Float32Array(N * 4); this.edge = new T.DataTexture(this.edgeData, N, 1, T.RGBAFormat, T.FloatType);
       this.edge.minFilter = this.edge.magFilter = T.NearestFilter; this.edge.needsUpdate = true;
       this.u = { uSand: { value: null }, uWet: { value: null }, uEdge: { value: this.edge }, uTime: { value: 0 }, uDt: { value: 0.016 } };
@@ -29,15 +30,17 @@
         fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D uSand,uWet; uniform float uDt; ${NOISE} ${SHORE}
           const vec2 SIZE=vec2(${this.w}.,${this.h}.); void main(){ vec2 w=vec2((vUv.x-.5)*${WORLD.w.toFixed(1)},vUv.y*${WORLD.d.toFixed(1)}); vec2 e=shore(w.x); float d=e.x-w.y; float under=smoothstep(-.02,.1,d); ${body} }` });
       /* under water the grooves soften, then fade */
-      this.sandPass = pass(`vec4 s=texture2D(uSand,vUv); vec2 t=1./SIZE;
+      this.sandPass = pass(`vec4 s=texture2D(uSand,vUv); vec2 t=1./SIZE; s.g=max(s.g-uDt*.07,0.); if(under<.001){ gl_FragColor=s; return; }
         float avg=.25*(texture2D(uSand,vUv+vec2(t.x,0.)).r+texture2D(uSand,vUv-vec2(t.x,0.)).r+texture2D(uSand,vUv+vec2(0.,t.y)).r+texture2D(uSand,vUv-vec2(0.,t.y)).r);
-        s.r=mix(s.r,avg,under*min(1.,uDt*7.)); s.r*=1.-under*min(.5,uDt*(.5+.16*abs(e.y))); s.g=max(s.g-uDt*.13,0.); gl_FragColor=s;`);
+        s.r=mix(s.r,avg,under*min(1.,uDt*7.)); s.r*=1.-under*min(.5,uDt*(.5+.16*abs(e.y)+3.*smoothstep(10.,16.5,w.y)));  /* only the quick tip of a big wave gets up by the palace, so it has to wash faster there */ s.g=max(s.g-uDt*.3,0.); gl_FragColor=s;`);
       this.wetPass = pass(`vec4 s=texture2D(uWet,vUv); float line=(1.-smoothstep(.02,.12,abs(d)))*step(e.y,-.12);
-        float strand=1.-smoothstep(0.,.08,abs(fbm(w*1.9)-.48));
-        s.r=max(s.r-uDt/15.,under); s.g=max(max(s.g-uDt*.26,0.)*(1.-under),line*strand*(.4+.6*noise(w*19.))); gl_FragColor=s;`);
+        /* the lacy foam line is the costly part, and it's only ever needed right at the edge */
+        if(line>.001) line*=(1.-smoothstep(0.,.08,abs(fbm(w*1.9)-.48)))*(.4+.6*noise(w*19.));
+        s.r=max(s.r-uDt/15.,under); s.g=max(max(s.g-uDt*.26,0.)*(1.-under),line); gl_FragColor=s;`);
       this.makeStamps(); this.bind();
-      for (const t of [...this.sand, ...this.wet]) { renderer.setRenderTarget(t); renderer.setClearColor(0, 0); renderer.clear(); } renderer.setRenderTarget(null);
+      this.wipe();
     }
+    wipe() { const r = this.r; for (const t of [...this.sand, ...this.wet]) { r.setRenderTarget(t); r.setClearColor(0, 0); r.clear(); } r.setRenderTarget(null); this.count = 0; }
     bind() { this.u.uSand.value = this.sand[0].texture; this.u.uWet.value = this.wet[0].texture; }
 
     /* Rake strokes and rings are queued, then drawn on to the sand together */
@@ -67,6 +70,7 @@
     }
     step(dt, t, shore) {
       for (let i = 0; i < N; i++) { this.edgeData[i * 4] = shore.reach[i]; this.edgeData[i * 4 + 1] = shore.vel[i]; } this.edge.needsUpdate = true;
+      const w = shore.whirl; this.seaUniforms.uWhirl.value.set(w.x, w.z, w.power * w.way, w.angle);
       this.u.uTime.value = t; this.u.uDt.value = dt; this.flush();
       for (const [list, mat] of [[this.sand, this.sandPass], [this.wet, this.wetPass]]) { this.quad.material = mat; this.r.setRenderTarget(list[1]); this.r.render(this.stage, this.cam); list.reverse(); }
       this.r.setRenderTarget(null); this.bind();
@@ -79,7 +83,7 @@
         Object.assign(s.uniforms, this.u, look);
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          varying vec3 vW; uniform sampler2D uSand,uWet; uniform vec3 uSandCol,uSandDeep,uGlow,uFoam; uniform float uNight; ${NOISE} ${SHORE}
+          varying vec3 vW; uniform sampler2D uSand,uWet; uniform vec3 uSandCol,uSandDeep,uGlow,uFoam; uniform float uNight; uniform vec3 uPools[4]; ${NOISE} ${SHORE}
           vec2 tuv; float inside; vec4 wetS; float hC;
           float hAt(vec2 o){ return texture2D(uSand,tuv+o).r*inside; }`)
           .replace('#include <color_fragment>', `
@@ -89,12 +93,14 @@
             vec3 sc=mix(uSandDeep,uSandCol,clamp(.72+.34*hC,0.,1.15)); sc*=.94+.10*grain+.14*mott;
             sc=mix(sc,sc*sc*.55+sc*.26,wetS.r*.75); sc=mix(sc,uFoam,wetS.g*.55); sc*=1.-.25*(1.-smoothstep(0.,.5,dry))*step(0.,dry);
             diffuseColor.rgb=sc;`)
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.96,.42,wetS.r*.8);')
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.96,.2,wetS.r*.9);')
           .replace('#include <normal_fragment_maps>', `
             vec2 tx=vec2(1./${this.w}.,1./${this.h}.); float gx=hAt(vec2(tx.x,0.))-hAt(vec2(-tx.x,0.)), gy=hAt(vec2(0.,tx.y))-hAt(vec2(0.,-tx.y));
             vec2 rough=(vec2(grain,hash(floor(vW.xz*70.)+31.))-.5)*.26*(1.-.6*wetS.r)+(vec2(noise(vW.xz*11.),noise(vW.xz*11.+40.))-.5)*.12;
             vec3 nW=normalize(vec3(-gx*1.35+rough.x,1.,gy*1.35+rough.y)); normal=normalize((viewMatrix*vec4(nW,0.)).xyz);`)
-          .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uGlow*uNight*(sS.g*inside*(.10+.5*smoothstep(-.1,-1.,hC))+wetS.g*.35);
+          .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uGlow*uNight*(sS.g*inside*(.05+.5*smoothstep(-.1,-1.,hC))+wetS.g*.35);
+            /* each lantern warms the sand round it */
+            float warm=0.; for(int i=0;i<4;i++){ vec2 q=vW.xz-uPools[i].xy; warm+=uPools[i].z*exp(-dot(q,q)*.2); } totalEmissiveRadiance+=sc*vec3(1.,.6,.26)*warm*(1.-.4*wetS.r);
             totalEmissiveRadiance+=step(.9975,hash(floor(vW.xz*58.)+9.))*(1.-wetS.r)*.35*(.5+.5*sin(uTime*1.4+grain*40.))*uFoam;`);
       };
       const mesh = new T.Mesh(new T.PlaneGeometry(110, 66).rotateX(-Math.PI / 2), m); mesh.position.z = -2; mesh.receiveShadow = true; return mesh;
@@ -102,27 +108,32 @@
 
     /* Sea: a soft sheet whose front edge is the shoreline itself, so the lip is always crisp */
     seaMesh(look, ripple) {
-      const NX = 220, NS = 64, pos = [], idx = [];
-      for (let j = 0; j <= NS; j++) for (let i = 0; i <= NX; i++) pos.push((i / NX - 0.5) * 66, 0, 22 * Math.pow(j / NS, 2));
+      const NX = 220, NS = 72, pos = [], idx = [];
+      for (let j = 0; j <= NS; j++) for (let i = 0; i <= NX; i++) pos.push((i / NX - 0.5) * 66, 0, 30 * Math.pow(j / NS, 2));
       for (let j = 0; j < NS; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-      this.seaUniforms = { ...this.u, ...look, uRipple: { value: ripple } };
+      this.seaUniforms = { ...this.u, ...look, uRipple: { value: ripple }, uWhirl: { value: new T.Vector4() } };   // uWhirl: middle x and z, strength (its sign is the way it turns), angle
       const m = new T.ShaderMaterial({ uniforms: this.seaUniforms, transparent: true, side: T.DoubleSide,
-        vertexShader: `uniform sampler2D uRipple; varying vec3 vP,vN; varying float vS,vV; ${NOISE} ${SHORE}
+        vertexShader: `uniform sampler2D uRipple; uniform vec4 uWhirl; varying vec3 vP,vN; varying float vS,vV; ${NOISE} ${SHORE}
           vec3 at(float x,float s){ vec2 e=shore(x); float z=${(WORLD.d / 2).toFixed(1)}-e.x+s;
             float lip=.30*(1.-exp(-s*3.4)), calm=1.-exp(-s*.8), y=.02+lip;
             y+=calm*(.085*sin(s*1.15-uTime*1.05+x*.22+sin(x*.35)*1.2)+.05*sin(s*2.1-uTime*1.5-x*.5));
             y+=clamp(e.y*.11,-.12,.85)*exp(-pow((s-.75)/.75,2.))*.9;
-            vec2 ru=vec2(x/${WORLD.w.toFixed(1)}+.5,(${(WORLD.d / 2).toFixed(1)}-z)/${WORLD.d.toFixed(1)}+.35); y+=texture2D(uRipple,ru).r*.34*calm; return vec3(x,y,z); }
+            vec2 ru=vec2(x/${WORLD.w.toFixed(1)}+.5,(${(WORLD.d / 2).toFixed(1)}-z)/${WORLD.d.toFixed(1)}+.35); y+=texture2D(uRipple,ru).r*.34*calm;
+            /* a whirlpool: a raised ring round a hollow (only a shallow one, because the sand is just below) */
+            float wp=abs(uWhirl.z), wr=distance(vec2(x,z),uWhirl.xy); y*=1.-.9*wp*exp(-wr*wr*.8); y+=wp*.42*exp(-pow((wr-1.9)/.8,2.)); return vec3(x,y,z); }
           void main(){ float x=position.x,s=position.z; vec3 p=at(x,s),a=at(x+.12,s)-p,b=at(x,s+.08)-p; vN=normalize(cross(b,a)); vP=p; vS=s; vV=shore(x).y; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-        fragmentShader: `uniform vec3 uShallow,uDeep,uFoam,uGlow,uSunCol,uSunDir,uAmb; uniform float uNight; varying vec3 vP,vN; varying float vS,vV; ${NOISE} ${SHORE}
+        fragmentShader: `uniform vec4 uWhirl; uniform vec3 uShallow,uDeep,uFoam,uGlow,uSunCol,uSunDir,uAmb; uniform float uNight; varying vec3 vP,vN; varying float vS,vV; ${NOISE} ${SHORE}
           void main(){ vec2 w=vec2(vP.x,vS); float t=uTime;
             vec2 wob=vec2(noise(w*2.3+vec2(t*.3,t*.2)),noise(w*2.3+vec2(30.-t*.25,t*.3)))-.5; vec3 n=normalize(vN+vec3(wob.x*.5,0.,wob.y*.5));
             /* combed wool: strands that follow the shore */
             float warp=fbm(vec2(w.x*.42,w.y*.55)+vec2(t*.05,0.)); float comb=sin((w.y*2.1+warp*7.5+.4*sin(w.x*.6+t*.25))*2.1);
             float fine=noise(vec2(w.x*3.+warp*9.,(w.y+warp*2.6)*21.));
             vec3 c=mix(uShallow,uDeep,smoothstep(.1,4.6,vS+warp*1.6-.8)); c*=.90+.16*fine+.07*comb;
-            float streak=smoothstep(.80,.99,comb+.28*(fine-.5))*smoothstep(7.,1.,vS)*smoothstep(.25,.8,vS); c=mix(c,uFoam,streak*(.38+.3*clamp(abs(vV)*.4,0.,1.)));
+            float streak=smoothstep(.80,.99,comb+.28*(fine-.5))*smoothstep(7.,1.,vS)*smoothstep(.25,.8,vS);
+            vec2 wq=vP.xz-uWhirl.xy; float wp=abs(uWhirl.z), wr=length(wq), arms=sin(3.*(atan(wq.y,wq.x)-uWhirl.w+sign(uWhirl.z)*1.7*log(wr+.12)))+.7*(fine-.5);
+            arms=smoothstep(.35,.95,arms)*smoothstep(.3,.75,wr)*smoothstep(4.4,1.2,wr)*wp; c=mix(c,uDeep*.5,.85*wp*exp(-wr*wr*.75)); streak=max(streak*(1.-wp*smoothstep(4.,1.8,wr)),arms);
+            c=mix(c,uFoam,streak*(.38+.3*clamp(abs(vV)*.4,0.,1.)));
             float dif=clamp(dot(n,uSunDir)*.62+.42,0.,1.); vec3 v=normalize(cameraPosition-vP), h=normalize(v+uSunDir);
             vec3 col=c*(uAmb+uSunCol*dif); col+=uSunCol*pow(clamp(dot(n,h),0.,1.),46.)*.22; col+=uShallow*pow(1.-clamp(dot(n,v),0.,1.),3.)*.18*(uAmb+.3);
             float lip=1.-smoothstep(0.,.3,vS); col=mix(col,uFoam*(uAmb+uSunCol*.62),lip*.75);
@@ -146,8 +157,9 @@
       q.frustumCulled = false; this.scene.add(q); for (const t of this.t) { renderer.setRenderTarget(t); renderer.clear(); } renderer.setRenderTarget(null); this.out.value = this.t[0].texture;
     }
     poke(x, z, force, size = 0.03) { if (this.pokes.length < 6) this.pokes.push([x / WORLD.w + 0.5, ((WORLD.d / 2 - z) / WORLD.d + 0.35) , force, size]); }
-    step() {
-      for (let k = 0; k < 2; k++) { const p = this.pokes.shift() || [9, 9, 0, 0.03]; this.u.uPoke.value.set(...p); this.u.uPrev.value = this.t[0].texture; this.r.setRenderTarget(this.t[1]); this.r.render(this.scene, this.cam); this.t.reverse(); }
+    /* a steady 120 small steps a second, so ripples move the same on every screen */
+    step(dt) {
+      this.owed = Math.min(3, (this.owed || 0) + dt * 120); for (; this.owed >= 1; this.owed--) { const p = this.pokes.shift() || [9, 9, 0, 0.03]; this.u.uPoke.value.set(...p); this.u.uPrev.value = this.t[0].texture; this.r.setRenderTarget(this.t[1]); this.r.render(this.scene, this.cam); this.t.reverse(); }
       this.r.setRenderTarget(null); this.out.value = this.t[0].texture;
     }
   }
