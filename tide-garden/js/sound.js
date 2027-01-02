@@ -21,7 +21,7 @@
     cave: { sea: 0, air: { cave: [.24, .24, .24] }, echo: true, song: 'singing-bowls' },
   };
   const TIMES = ['day', 'dusk', 'night'], LOUD = .75, MELT = 7, SKIP = .3, disk = location.protocol === 'file:', files = {}, air = {}, rain = [], clamp = k => Math.max(0, Math.min(1, k));
-  let AC, out, echo, sky, sea, foam, sand, hum, waves, calls, thunders, asked = false, wet = false, place = PLACES.palace, callWait = 6, effects = true, decks = [], live = 0, mode = 'auto', when = 'day', current = null, onChange = () => {};
+  let AC, out, echo, sky, sea, foam, sand, hum, waves, calls, thunders, asked = false, wet = false, place = PLACES.palace, callWait = 6, effects = true, masterFade = 1, decks = [], live = 0, mode = 'auto', when = 'day', current = null, onChange = () => {};
 
   function start() {
     /* After the iPad has been locked, only a touch may start the music again */
@@ -84,20 +84,20 @@
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const k = 1 - i / n; low += (Math.random() * 2 - 1 - low) * (.04 + .4 * k * k); d[i] = low * k ** 4; } } echo.buffer = b; echo.connect(wet).connect(out); return echo;
   }
   function tone(f, v, secs, parts = [[1, 1, 1], [2.76, .2, .4], [5.4, .06, .16]], to) {
-    if (!AC || !effects) return; const t = AC.currentTime; for (const [m, a, d] of parts) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f * m, t); if (to) o.frequency.exponentialRampToValueAtTime(to * m, t + secs * d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + secs * d); o.connect(g).connect(out); if (place.echo) g.connect(hall()); o.start(t); o.stop(t + secs * d + .02); } }
+    if (!AC || !effects || masterFade < .015) return; const t = AC.currentTime, amp = v * masterFade; for (const [m, a, d] of parts) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f * m, t); if (to) o.frequency.exponentialRampToValueAtTime(to * m, t + secs * d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * a, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + secs * d); o.connect(g).connect(out); if (place.echo) g.connect(hall()); o.start(t); o.stop(t + secs * d + .02); } }
   const SCALE = [392, 440, 523.25, 587.33, 659.25, 783.99];
   const api = {
-    SONGS, PLACES, start, choose, light, scene, get mode() { return mode; }, get current() { return current; }, get effects() { return effects; }, set effects(v) { effects = v; }, set onChange(f) { onChange = f; },
+    SONGS, PLACES, start, choose, light, scene, setFade(v) { masterFade = clamp(v); }, get fade() { return masterFade; }, get mode() { return mode; }, get current() { return current; }, get effects() { return effects; }, set effects(v) { effects = v; }, set onChange(f) { onChange = f; },
     /* little pearls ring high, big ones low */
     bell: (r = .46) => tone(SCALE[Math.max(0, Math.min(5, Math.round((.9 - r) * 8)))], .09, 3, [[1, 1, 1], [2, .25, .6], [3.01, .07, .3]]),
     purr: () => { tone(330, .045, .5, [[1, 1, 1], [1.5, .3, 1]], 392); setTimeout(() => tone(392, .04, .6, [[1, 1, 1], [1.5, .3, 1]], 440), 220); },
     plop: () => tone(300 + Math.random() * 90, .05, .14, [[1, 1, 1]], 150),
     /* a gathered wave let go: a soft thump, then a real wave, which breaks about when the drawn one reaches the top of the beach */
-    splash(big) { if (!AC || !effects) return; tone(92, .16 * big, .5, [[1, 1, 1]], 42); if (waves && waves.ready) once(waves, { loud: .2 + .5 * big, low: 1400 + 7000 * big, from: .6, side: Math.random() * .5 - .25, speed: 1.06 - .14 * big }); },
+    splash(big) { if (!AC || !effects || masterFade < .015) return; tone(92, .16 * big, .5, [[1, 1, 1]], 42); if (waves && waves.ready) once(waves, { loud: .2 + .5 * big, low: 1400 + 7000 * big, from: .6, side: Math.random() * .5 - .25, speed: 1.06 - .14 * big }); },
     /* a fingertip in the koi pond: a round drop with a hint of a note, lower on the left and higher on the right */
     drop(k) { const f = SCALE[Math.max(0, Math.min(5, Math.round(k * 5)))]; tone(f * .72, .1, .2, [[1, 1, 1]], f * 1.25); tone(f, .028, 1.9, [[1, 1, 1], [2, .25, .5]]); },
     /* near: 0 far away to 1 close. Always a slow, round rumble and never a crack, because small children are listening. */
-    thunder(near) { if (AC && effects && thunders && thunders.ready) once(thunders, { loud: .6 + .55 * near, low: 240 + near * 760, side: Math.random() * .7 - .35, speed: .84 + near * .1 + Math.random() * .1 }); },
+    thunder(near) { if (AC && effects && masterFade >= .015 && thunders && thunders.ready) once(thunders, { loud: .6 + .55 * near, low: 240 + near * 760, side: Math.random() * .7 - .35, speed: .84 + near * .1 + Math.random() * .1 }); },
     pop: () => tone(420 + Math.random() * 380, .05, .09, [[1, 1, 1]], 1100 + Math.random() * 500),
     note: (i, v = .08, secs = 2.4) => tone(SCALE[i % 6] * (i > 5 ? 2 : 1), v, secs),
     chord: () => [0, 2, 4, 6].forEach((n, i) => setTimeout(() => api.note(n, .06, 3.4), i * 110)),
@@ -106,20 +106,20 @@
     scuttle: () => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => tone(900 + (i % 2) * 260, .03, .05, [[1, 1, 1]]), i * 75)),
     chirp: () => { tone(620, .06, .16, [[1, 1, 1], [2, .2, 1]], 960); setTimeout(() => tone(780, .06, .2, [[1, 1, 1], [2, .2, 1]], 1240), 130); },
     update(dt, s) {
-      if (!AC) return; const t = AC.currentTime, now = TIMES.indexOf(when), close = place.sea * (when === 'night' ? .8 : 1); sky.gain.setTargetAtTime(effects ? 1 : 0, t, .4);
+      if (!AC) return; const t = AC.currentTime, now = TIMES.indexOf(when), close = place.sea * (when === 'night' ? .8 : 1); sky.gain.setTargetAtTime(effects ? masterFade : 0, t, .4);
       /* the sea swells louder and brighter as it comes in, and fizzes as it slides back */
       sea.g.setTargetAtTime(close * Math.min(1.3, .16 + s.push * .3 + s.fall * .12), t, .3); sea.f.setTargetAtTime(900 + Math.min(6000, s.push * 1100), t, .25);
       foam.g.setTargetAtTime(Math.min(.5, close * s.fall * .16 + s.stir * .03), t, .4);
       /* raking sounds like where, how fast and how wide: a big rake is lower and softer, one finger is higher */
       sand.g.setTargetAtTime(Math.min(.6, s.rake * .055), t, .07); sand.f.setTargetAtTime((1250 + Math.min(1500, s.rake * 130)) * s.grain, t, .09); if (sand.pan) sand.pan.setTargetAtTime(s.across * .6, t, .08);
-      hum.g.setTargetAtTime(effects ? s.gather * .5 : 0, t, .2); hum.f.setTargetAtTime(150 + s.gather * 260, t, .2);
+      hum.g.setTargetAtTime(effects ? s.gather * .5 * masterFade : 0, t, .2); hum.f.setTargetAtTime(150 + s.gather * 260, t, .2);
       /* birds, frogs and water come and go a little, each in its own time */
       let i = 0; for (const k in air) { i++; if (place.air[k]) air[k].g.setTargetAtTime(place.air[k][now] * (1 + .22 * Math.sin(t * (.13 + .04 * i) + i * 2)), t, 1.5); }
-      if (place.calls && when !== 'night' && effects && calls && calls.ready && (callWait -= dt) < 0) { const far = Math.random(); callWait = (when === 'day' ? 13 : 24) + Math.random() * 20; once(calls, { loud: .34 - .2 * far, low: 6500 - 3800 * far, side: Math.random() * 1.4 - .7 }); }
+      if (place.calls && when !== 'night' && effects && masterFade >= .1 && calls && calls.ready && (callWait -= dt) < 0) { const far = Math.random(); callWait = (when === 'day' ? 13 : 24) + Math.random() * 20; once(calls, { loud: .34 - .2 * far, low: 6500 - 3800 * far, side: Math.random() * 1.4 - .7 }); }
       /* rain: 0 dry, .3 a few drops, .62 steady, 1 pouring. One recording melts into the next, and the whole lot slowly comes and goes like real weather. */
       if (wet) { const w = s.rain || 0, a = clamp((w - .3) / .32), b = clamp((w - .62) / .38), v = w * 1.5 * (1 + .13 * Math.sin(t * .21) + .09 * Math.sin(t * .53)); [1 - a, a - b, b].forEach((k, i) => rain[i] && rain[i].setTargetAtTime(v * Math.sqrt(Math.max(0, k)), t, .5)); }
-      const a = decks[live]; if (current && a && a.goal && a.el.duration && a.el.currentTime > a.el.duration - MELT) meltTo(next(current));
-      for (const d of decks) { const step = dt / MELT * LOUD * 1.6; d.v = d.v < d.goal ? Math.min(d.goal, d.v + step) : Math.max(d.goal, d.v - step); if (d.gain) d.gain.gain.value = d.v; else d.el.volume = d.v; if (!d.v && !d.goal && !d.el.paused) d.el.pause(); }
+      const a = decks[live]; if (current && a && a.goal && masterFade > .02 && a.el.duration && a.el.currentTime > a.el.duration - MELT) meltTo(next(current));
+      for (const d of decks) { const target = d.goal * masterFade, step = dt / MELT * LOUD * 1.6; if (target > .005 && d.el.paused && d.el.src) d.el.play().catch(() => {}); d.v = d.v < target ? Math.min(target, d.v + step) : Math.max(target, d.v - step); if (d.gain) d.gain.gain.value = d.v; else d.el.volume = d.v; if (!d.v && !target && !d.el.paused) d.el.pause(); }
     },
     sleep(h) { if (!AC) return; if (h) { AC.suspend(); decks.forEach(d => { d.was = !d.el.paused; d.el.pause(); }); } else { AC.resume(); decks.forEach(d => d.was && d.el.play().catch(() => {})); } },
   };

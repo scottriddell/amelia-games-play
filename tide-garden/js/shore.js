@@ -16,6 +16,7 @@
       this.grabs = new Map();
       this.time = 0; this.push = 0; this.fall = 0;
       this.calm = 0;   // 1 at the lily pond: a held finger hardly draws the water back (fish are coming to it), and a wave takes longer to gather
+      this.settle = 0; // 0..1 during wind-down: waves grow slower and gentler
       this.full = false;   // true at the koi pond, which is all water: no beach, no waves, and everything floats
       this.bank = null;    // the koi pond's stone edge: half as wide as a + b * z, from z0 (far) to z1 (near)
       this.whirl = { x: 0, z: 0, power: 0, goal: 0, way: 1, angle: 0 };
@@ -35,7 +36,7 @@
     speedAt(x) { return this.at(x, this.vel); }
     /* Is this spot under water? Positive means how deep into the sea it is. */
     depth(x, z) { return this.at(x) - (WORLD.d / 2 - z); }
-    resting() { return REST + 0.5 * Math.sin(this.time * 0.56) + 0.2 * Math.sin(this.time * 0.23 + 1); }
+    resting() { const a = 1 - 0.78 * this.settle; return REST + (0.5 * Math.sin(this.time * 0.56) + 0.2 * Math.sin(this.time * 0.23 + 1)) * a; }
 
     grab(id, x, z) { const y = WORLD.d / 2 - z; this.grabs.set(id, { x, y, hx: x, hy: y, y0: y, edge0: this.at(x), vy: 0, still: 0, charge: 0, grip: 1 }); }
     move(id, x, z, dt = 1 / 60) {
@@ -57,7 +58,7 @@
     bump(i, x, wide) { const d = (i / (N - 1) - 0.5) * WORLD.w - x; return Math.exp(-(d * d) / (wide * wide)); }
 
     step(dt) {
-      dt = Math.min(dt, 0.05); this.time += dt; if (this.full) { this.push = this.fall = 0; return this.wind(dt); } const sub = 5, h = dt / sub, rest = this.resting(), r = this.reach, v = this.vel;
+      dt = Math.min(dt, 0.05); this.time += dt * (1 - 0.55 * this.settle); if (this.full) { this.push = this.fall = 0; return this.wind(dt); } const sub = 5, h = dt / sub, rest = this.resting(), r = this.reach, v = this.vel;
       for (const g of this.grabs.values()) {
         g.still += dt; if (g.still > 0.3) { g.charge = Math.min(1, g.charge + dt / (2 + 2.5 * this.calm)); g.vy = 0; } else g.charge = Math.max(0, g.charge - dt * 0.5);
         g.goal = clamp(g.edge0 + (g.y - g.y0) - g.charge * (3 - 2.6 * this.calm), LOW, HIGH);

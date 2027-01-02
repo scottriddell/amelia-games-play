@@ -8,16 +8,23 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f0a9ae'/%3E%3Cpath d='M0 21c5-6 9-6 14 0s9 6 18-1v12H0z' fill='%231fa9b0'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23fff3ee'/%3E%3C/svg%3E">
 <style>
   :root { --ink: #6b3f58; --paper: rgba(255, 246, 240, .86); --on: #b0608a; --on-ink: #fff8f4; }
-  body[data-sky="night"] { --ink: #ece4ff; --paper: rgba(58, 46, 112, .80); --on: #cdb7ff; --on-ink: #33265f; }
+  body:is([data-sky="night"], [data-at="cave"]) { --ink: #ece4ff; --paper: rgba(58, 46, 112, .80); --on: #cdb7ff; --on-ink: #33265f; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #fbe0dc; overscroll-behavior: none; }
   body { font: 600 17px/1.3 ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-  .dock { position: fixed; top: max(12px, env(safe-area-inset-top)); display: flex; gap: 2px; padding: 5px; border-radius: 34px; background: var(--paper); transition: opacity .8s, background 1.2s; }
+  .dock { position: fixed; top: max(12px, env(safe-area-inset-top)); display: flex; gap: 2px; padding: 5px; border-radius: 34px; background: var(--paper); transition: opacity .8s, background 1.2s; z-index: 2; }
   #tools { left: max(12px, env(safe-area-inset-left)); }
   #room { right: max(12px, env(safe-area-inset-right)); }
   .quiet .dock { opacity: .5; }
+  .sleeping .dock { opacity: .28; }
+  .sleeping #room { opacity: .48; }
+  #dim { position: fixed; inset: 0; background: #060718; opacity: 0; pointer-events: none; z-index: 1; }
+  #sleep { position: relative; }
+  #sleep .wd-ring { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); transform: rotate(-90deg); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #sleep[aria-pressed="true"] .wd-ring { opacity: .9; }
+  #sleep .wd-ring circle { stroke-dasharray: 88; stroke-dashoffset: calc(88 * (1 - var(--wd-p, 0))); stroke-width: 2.2; transition: stroke-dashoffset .5s linear; }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
   .dock a { color: inherit; touch-action: manipulation; }
   .dock button, .dock a { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; transition: background .25s, color .25s, transform .15s; }
@@ -37,17 +44,17 @@
   body[data-at="cave"] :is(#pal, #sky), body[data-at="cave"] #tools:has(#home[hidden]) { display: none; }
   /* more arcs light up the keener the koi are to come */
   [data-mood="0"] :is(.near, .far), [data-mood="1"] .far { opacity: .25; }
-  #veil { position: fixed; inset: 0; background: #fbe6df; opacity: 0; pointer-events: none; transition: opacity .45s; }
+  #veil { position: fixed; inset: 0; background: #fbe6df; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 4; }
   #veil.on { opacity: 1; pointer-events: auto; }
   #veil.dark { background: #2b2a66; }
-  #songs, #places { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 74px); right: max(12px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); overflow: auto; padding: 8px; border-radius: 28px; background: var(--paper); display: grid; gap: 2px; }
+  #songs, #places { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 74px); right: max(12px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 104px); overflow: auto; padding: 8px; border-radius: 28px; background: var(--paper); display: grid; gap: 2px; z-index: 3; }
   #songs button, #places button { min-height: 50px; padding: 0 18px; border-radius: 25px; text-align: left; }
   #songs button, #places button { display: flex; align-items: center; gap: 12px; }
   #songs p { margin: 8px 18px 10px; font-size: 13px; line-height: 1.4; } #songs a { color: inherit; }
   #songs svg { width: 26px; height: 26px; flex: none; }
   #places button { min-height: 64px; }
   #songs button.playing:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--on) 22%, transparent); }
-  #oops { position: fixed; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; background: #fbe0dc; }
+  #oops { position: fixed; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; background: #fbe0dc; z-index: 5; }
   @media (max-width: 620px) { .dock button, .dock a { width: 48px; height: 48px; } svg { width: 29px; height: 29px; } #room { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); } #songs, #places { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px); } #sizes, #drops { top: calc(max(12px, env(safe-area-inset-top)) + 66px); } }
   @media (prefers-reduced-motion: reduce) { #veil { transition: none; } }
 </style>
@@ -96,6 +103,7 @@
   <button id="place" aria-expanded="false" aria-controls="places" aria-label="Go somewhere else"><svg viewBox="0 0 32 32"><use href="#i-palace"/></svg></button>
   <button id="pal" aria-pressed="true" aria-label="Animal friend"><svg viewBox="0 0 32 32"><use href="#f-palace"/></svg></button>
   <button id="sky"><svg viewBox="0 0 32 32" data-sky="day"><circle cx="16" cy="16" r="5.500"/><path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.500 7.500l2 2M22.500 22.500l2 2M24.500 7.500l-2 2M9.500 22.500l-2 2"/></svg><svg viewBox="0 0 32 32" data-sky="dusk" hidden><path d="M4 22h24M9 22a7 7 0 0 1 14 0M16 8v3M6 14l2 1.500M26 14l-2 1.500M10 27h12"/></svg><svg viewBox="0 0 32 32" data-sky="night" hidden><path d="M25 19.500A10 10 0 1 1 13 6.500a8 8 0 0 0 12 13z"/></svg></button>
+  <button id="sleep" aria-pressed="false" aria-label="Wind down for sleep"><svg class="wd-ring" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/></svg><svg viewBox="0 0 32 32"><path d="M22.500 18.800A8.500 8.500 0 1 1 12.200 8.500a6.800 6.800 0 0 0 10.300 10.300z"/><path d="M22 7.500v3M20.500 9h3M25.500 12.500v2M24.500 13.500h2"/></svg></button>
   <button id="music" aria-expanded="false" aria-controls="songs" aria-label="Songs"><svg viewBox="0 0 32 32"><path d="M12 24V8l14-3v16"/><ellipse cx="8.500" cy="24" rx="3.500" ry="3"/><ellipse cx="22.500" cy="21" rx="3.500" ry="3"/></svg></button>
   <button id="fx" aria-pressed="true" aria-label="Water, sand and weather sounds"><svg viewBox="0 0 32 32"><path d="M3 12c4-5 7-5 11 0s7 5 11 0l4-3M3 21c4-5 7-5 11 0s7 5 11 0l4-3"/></svg></button>
 </div>
@@ -108,6 +116,7 @@
   <button data-place="koi" aria-pressed="false"><svg viewBox="0 0 32 32"><use href="#i-koi"/></svg>Koi pond</button>
   <button data-place="cave" aria-pressed="false"><svg viewBox="0 0 32 32"><use href="#i-cave"/></svg>Glowworm cave</button>
 </div>
+<div id="dim" aria-hidden="true"></div>
 <div id="veil"></div>
 <div id="oops" hidden><p>This browser can't draw the sea. Try the latest Safari, Chrome or Firefox.</p></div>
 
@@ -128,6 +137,7 @@
 <script src="js/koipond.js"></script>
 <script src="js/glow.js"></script>
 <script src="js/cave.js"></script>
+<script src="js/winddown.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

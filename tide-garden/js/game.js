@@ -172,7 +172,7 @@
     P.joy = 2.2; sound.chirp(); secrets.love(P.x, 1.9, P.z); return true;
   }
   function movePal(dt) {
-    const u = pal.userData, night = view.goal === 'night'; P.size += ((P.on ? 1 : 0) - P.size) * (1 - Math.exp(-dt * 6)); pal.visible = P.size > .02; if (!pal.visible) return;
+    const u = pal.userData, night = view.goal === 'night' || wdCalm > .55; P.size += ((P.on ? 1 : 0) - P.size) * (1 - Math.exp(-dt * 6)); pal.visible = P.size > .02; if (!pal.visible) return;
     const wet = shore.depth(P.x, P.z), swim = wet > .35; P.nap += ((night && (!swim || shore.full) && !P.joy ? 1 : 0) - P.nap) * (1 - Math.exp(-dt * .9)); P.joy = Math.max(0, P.joy - dt);
     const room = view.room; P.tx = clamp(P.tx, -room, room); if (t < .1) P.x = P.tx;   // stay where this screen can see her
     const dx = P.tx - P.x, dz = P.tz - P.z, far = Math.hypot(dx, dz); let want = P.face;
@@ -293,8 +293,36 @@
   $('#flower').onclick = e => { sound.start(); flower = !flower; press(e.currentTarget, flower); };
   $('#pal').onclick = e => { sound.start(); P.on = !P.on; press(e.currentTarget, P.on); if (P.on) sound.chirp(); try { localStorage.setItem('tg-pal', P.on ? '1' : '0'); } catch {} };
   /* sky: the light somebody chose. The cave is always dark, and the chosen light is waiting outside. */
-  const SKY = ['day', 'dusk', 'night']; let sky = 'day'; function setSky(s) { view.goal = s; document.body.dataset.sky = s; document.querySelectorAll('#sky svg').forEach(v => v.toggleAttribute('hidden', v.dataset.sky !== s)); $('#sky').setAttribute('aria-label', { day: 'Daytime. Change to sunset', dusk: 'Sunset. Change to night', night: 'Night. Change to daytime' }[s]); sound.light(s); }
+  const SKY = ['day', 'dusk', 'night']; let sky = 'day';
+  const winddown = new TG.WindDown(), dimEl = $('#dim'), sleepBtn = $('#sleep');
+  let wdCalm = 0, wdFade = 1, wdDim = 0;
+  function syncSleepBtn() {
+    const s = winddown.snapshot();
+    press(sleepBtn, s.active);
+    sleepBtn.style.setProperty('--wd-p', s.progress.toFixed(4));
+    sleepBtn.setAttribute('aria-label', s.active ? 'Stop winding down' : 'Wind down for sleep');
+  }
+  function setSky(s, fromWindDown) {
+    if (!fromWindDown && winddown.active) { winddown.stop(); syncSleepBtn(); }
+    view.goal = s; document.body.dataset.sky = s; document.querySelectorAll('#sky svg').forEach(v => v.toggleAttribute('hidden', v.dataset.sky !== s)); $('#sky').setAttribute('aria-label', { day: 'Daytime. Change to sunset', dusk: 'Sunset. Change to night', night: 'Night. Change to daytime' }[s]); sound.light(s);
+  }
   $('#sky').onclick = () => { sound.start(); setSky(sky = SKY[(SKY.indexOf(sky) + 1) % 3]); };
+  sleepBtn.onclick = () => { sound.start(); winddown.toggle(here === 'cave' ? 'night' : sky, here); syncSleepBtn(); };
+  function stepWindDown(dt) {
+    const s = winddown.step(dt), k = 1 - Math.exp(-dt * (s.active ? 1.4 : 2.8));
+    wdCalm += (s.calm - wdCalm) * k;
+    wdFade += (s.volume - wdFade) * k;
+    wdDim += (s.dim - wdDim) * k;
+    shore.settle = wdCalm;
+    sound.setFade(wdFade);
+    if (s.active) {
+      sleepBtn.style.setProperty('--wd-p', s.progress.toFixed(4));
+      if (s.sky && here !== 'cave' && sky !== s.sky) { sky = s.sky; setSky(s.sky, true); }
+      if (s.quietStorm && koipond.storm) koipond.setStorm(false);
+    }
+    dimEl.style.opacity = wdDim < .002 ? '0' : wdDim.toFixed(3);
+    document.body.classList.toggle('sleeping', wdDim > .32);
+  }
   $('#fx').onclick = e => { sound.start(); sound.effects = !sound.effects; press(e.currentTarget, sound.effects); };
   const LISTS = [['#music', '#songs'], ['#place', '#places']]; function closeSongs() { for (const [b, l] of LISTS) { $(l).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
   for (const [b, l] of LISTS) $(b).onclick = () => { sound.start(); const show = $(l).hidden; closeSongs(); $(l).hidden = !show; $(b).setAttribute('aria-expanded', show); };
@@ -304,7 +332,7 @@
   /* ---------- Every frame ---------- */
   let slow = 0, count = 0, late = 0;
   function tick(dt) {
-    t += dt; if (here === 'cave') return caveTick(dt); const gather = fingers(dt); shore.step(dt);
+    t += dt; stepWindDown(dt); if (here === 'cave') return caveTick(dt); const gather = fingers(dt); shore.step(dt);
     for (let i = rings.length - 1; i >= 0; i--) { const g = rings[i]; g.r = g.quick ? g.to : Math.min(g.to, g.r + 1.5 * dt); ground.ring(g.x, g.y, g.r, g.inner, .24, g.glow); if (g.r >= g.to) rings.splice(i, 1); }
     for (const p of pearls) { p.grow = Math.min(1, p.grow + dt * 3); const k = p.grow, b = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, r = p.r * Math.max(.05, b); p.m.scale.setScalar(r); p.m.position.y = p.r * .34 + Math.max(0, shore.depth(p.m.position.x, p.m.position.z)) * 0; }
     if (!shore.full) { ground.step(dt, t, shore); ripples.step(dt); moveFoam(dt); } moveThings(dt); movePal(dt); secrets.step(dt, t); pondlife.step(dt, t); koipond.step(dt, t); if (place.tick) place.tick(t, dt, view.look.uNight.value); view.light(dt, place.lamps); view.place(t); sound.update(dt, { push: shore.push, fall: shore.fall, stir, rake: raking, gather, across: clamp(rakeX / view.room, -1, 1), grain: tool === 'finger' ? 1.45 : [1.2, 1, .8][size], rain: koipond.wet });
@@ -325,7 +353,7 @@
   $('#rain').onclick = () => { sound.start(); koipond.setRain(!koipond.raining); }; $('#storm').onclick = () => { sound.start(); koipond.setStorm(!koipond.storm); }; document.querySelectorAll('[data-rain]').forEach(b => b.onclick = () => koipond.setLevel(+b.dataset.rain));
   function arrive(name) {
     if (P.hat) takeOff(); open(name); stock(name); layStones(); ground.wipe(); while (pearls.length) scene.remove(pearls.pop().m); rings.length = 0; firstPattern(); for (const [x, z, r, n] of STONES[name]) addPearl(x, z, r, n); rings.splice(0).forEach(g => ground.ring(g.x, g.y, g.to, g.inner, .24, 0));
-    Object.assign(P, { x: 6.9, z: -4.2, tx: 6.9, tz: -4.2, face: -.35, wait: 4, joy: 0 }); if (shore.full) Object.assign(P, { x: 3.4, tx: 3.4, z: -2.4, tz: -2.4 }); P.x = P.tx = Math.min(P.x, view.room); secrets.newPlace(); pondlife.visit(name); koipond.visit(name); if (glow) glow.visit(name); sound.scene(name); setSky(name === 'cave' ? 'night' : sky); document.body.dataset.at = name; view.light(1, place.lamps, true); document.querySelectorAll('[data-place]').forEach(b => press(b, b.dataset.place === name)); $('#place use').setAttribute('href', '#i-' + name); $('#pal use').setAttribute('href', '#f-' + name);
+    Object.assign(P, { x: 6.9, z: -4.2, tx: 6.9, tz: -4.2, face: -.35, wait: 4, joy: 0 }); if (shore.full) Object.assign(P, { x: 3.4, tx: 3.4, z: -2.4, tz: -2.4 }); P.x = P.tx = Math.min(P.x, view.room); secrets.newPlace(); pondlife.visit(name); koipond.visit(name); if (glow) glow.visit(name); if (winddown.active) winddown.place = name; sound.scene(name); setSky(name === 'cave' ? 'night' : sky, true); document.body.dataset.at = name; view.light(1, place.lamps, true); document.querySelectorAll('[data-place]').forEach(b => press(b, b.dataset.place === name)); $('#place use').setAttribute('href', '#i-' + name); $('#pal use').setAttribute('href', '#f-' + name);
   }
   let going = false;
   function go(name) {
@@ -334,5 +362,5 @@
   }
   document.querySelectorAll('[data-place]').forEach(b => b.onclick = () => go(b.dataset.place));
   let start = 'palace'; try { start = localStorage.getItem('tg-place') || start; } catch {} if (!PLACES[start]) start = 'palace';
-  arrive(start); drawSongs(); wake(); requestAnimationFrame(frame); TG.game = { view, shore, touches, P, pearls, things, loose, piles, tick, secrets, pondlife, koipond, go, offer, get here() { return here; }, get glow() { return glow; }, get cave() { return cave; } };
+  arrive(start); drawSongs(); wake(); requestAnimationFrame(frame); TG.game = { view, shore, touches, P, pearls, things, loose, piles, tick, secrets, pondlife, koipond, winddown, go, offer, get here() { return here; }, get glow() { return glow; }, get cave() { return cave; } };
 })();
