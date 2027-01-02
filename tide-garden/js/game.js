@@ -4,7 +4,8 @@
   const T = THREE, { WORLD, Shore, Drifter, Ground, Ripples, View, toys, sound } = TG, $ = s => document.querySelector(s), rnd = Math.random;
   const K = WORLD.k, SIDE = WORLD.w / 2, NEAR = WORLD.d / 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), side = x => clamp(x, -SIDE, SIDE), up = z => NEAR - z, canvas = $('#c');
   let view; try { view = new View(canvas); } catch (e) { $('#oops').hidden = false; console.error(e); return; }
-  toys.init(); const scene = view.scene, shore = new Shore(), ground = new Ground(view.r), ripples = new Ripples(view.r);
+  /* scene holds everything outdoors, so the glowworm cave can hide the lot at once */
+  toys.init(); const scene = new T.Group(), shore = new Shore(), ground = new Ground(view.r), ripples = new Ripples(view.r); view.scene.add(scene);
   const beach = [ground.sandMesh(view.look), ground.seaMesh(view.look, null)]; scene.add(...beach); ground.seaUniforms.uRipple = ripples.out; beach[1].material.uniforms.uRipple = ripples.out;
   /* The koi pond has no beach, and its own water (made the first time someone goes there) */
   let water = null; const poke = (x, z, force, r = .03) => shore.full ? water.poke(x, z, force * -.9, r * WORLD.w * .32) : ripples.poke(x, z, force, r);
@@ -18,13 +19,16 @@
 
   /* ---------- Places: each is made the first time someone goes there ---------- */
   const PLACES = { palace: { name: 'Shell palace', build: toys.palace, friend: toys.axolotl, stone: () => ({ geo: toys.ball(1, 1, .68, 1, 36), mat: toys.pearl() }), colors: {} }, ...TG.places };
+  /* The glowworm cave has no beach, tools or friend, and it's always dark. What happens there is in js/glow.js, and how it looks in js/cave.js. */
+  let glow = null, cave = null; const DARK = TG.Cave.LIGHT; PLACES.cave = { name: 'Glowworm cave', friend: () => new T.Group(), stone: () => null, colors: { day: DARK, dusk: DARK, night: DARK }, build() { glow = new TG.GlowCave({ sound, view }); cave = new TG.Cave(view, glow); const g = new T.Group(); g.userData = { lamps: [], solids: [] }; return g; } };
   let here = null, pal = null, place = null;   // here: its name. place: its scenery, lamps and stones
   function open(name) {
     const p = PLACES[name]; if (!p.made) { const group = p.build(), friend = p.friend(), u = group.userData; group.scale.setScalar(K); scene.add(group, friend); p.made = { group, friend, lamps: u.lamps, star: u.star, tick: u.tick, stone: p.stone(), solids: u.solids.map(([x, z, r]) => [x * K, z * K, r * K]) }; }
     for (const q of Object.values(PLACES)) if (q.made) q.made.group.visible = q.made.friend.visible = q === p; here = name; place = p.made; pal = place.friend; view.dress(p.colors); view.look.uPond.value = shore.calm = name === 'pond' ? 1 : 0;
     const full = shore.full = name === 'koi'; if (full) water ||= new TG.Pond(view, TG.KOI.COUNT); if (water) water.group.visible = full; for (const m of [...beach, foam]) m.visible = !full;
     /* looking further down into the pond, so there's more water and the fish are easier to see */
-    view.up = full ? .86 : .69; view.fu.uSoft.value = full ? .25 : 1; /* or the stones round the edge blur */ view.under = full ? () => water.paint() : null; if (!full) view.lamps.forEach((l, i) => l.position.set((i * 2 - 1) * 3.5 * K, 1.1 * K, -5.5 * K));
+    view.up = full ? .86 : .69; view.fu.uSoft.value = full ? .25 : name === 'cave' ? .3 : 1; /* or the stones round the edge blur */ view.under = full ? () => water.paint() : null; if (!full) view.lamps.forEach((l, i) => l.position.set((i * 2 - 1) * 3.5 * K, 1.1 * K, -5.5 * K));
+    const dark = name === 'cave'; scene.visible = !dark; if (cave) cave.group.visible = dark; if (dark !== !!view.eye) { view.eye = dark ? s => cave.fitCamera(view.cam, view.w, view.h, s) : null; view.size(); }
   }
 
   /* The koi pond's stones follow the sides of the screen, so they're laid again if it changes shape. Everything afloat moves in to fit. */
@@ -50,7 +54,7 @@
     /* a group of three and a pair, off centre, the way raked gardens do it */
     garden: [[-5.4, -2.3, .98, 6], [-3.9, -1.5, .56, 3], [-6.1, -.9, .38, 2], [7.4, -.5, .72, 5], [8.6, -1.3, .42, 3]],
     pond: [[-7.6, -2.5, .86, 4], [-6.4, -1.4, .5, 2], [7.9, -1.6, .74, 4], [9, -.5, .42, 2]],
-    koi: [],
+    koi: [], cave: [],
   };
   /* What drifts in the water. weed: [x, z, colour, turn, width, links]. small: [kind, x, z, size, colour] */
   const FLOATS = {
@@ -76,9 +80,10 @@
       weed: [],
       small: [['pad', -11.2, 4.2, .9, 0], ['pad', -8.7, 7, .8, 1], ['pad', -11.6, -2, .85, 2], ['pad', 9.6, 6.9, .85, 1], ['pad', 4.2, 5.2, .8, 2], ['pad', -5.2, 6.6, .85, 0], ['pad', 1, -5.6, .8, 1], ['lily', -10.9, 6.4, .8, 1], ['lily', -6.9, 5.1, .8, 0], ['lily', 2.5, 6.7, .8, 1], ['lily', 11.3, 5, .8, 0], ['lily', -.9, -6.8, .8, 0], ['blossom', -6.2, 3.2, .34, 0xf7cfdb], ['blossom', 7.2, 4.2, .32, 0xfbe6ec], ['blossom', 3.4, -3.8, .34, 0xf3b9cb]],
     },
+    cave: { weed: [], small: [] },
   };
   function firstPattern() {
-    if (here === 'koi') return;
+    if (here === 'koi' || here === 'cave') return;
     const along = (n, at, half, tines = 5, amp = () => .9) => { let p = null, d = null; for (let k = 0; k <= n; k++) { const [r, b] = at(k / n), x = CENTRE.x + Math.cos(b) * r * 1.12, y = CENTRE.y + Math.sin(b) * r * .88; if (p) { const l = Math.hypot(x - p[0], y - p[1]), e = [(x - p[0]) / l, (y - p[1]) / l]; ground.stroke(p[0], p[1], x, y, ...(d || e), half, tines, amp(k / n), 0); d = e; } p = [x, y]; } };
     /* the pond starts as plain paper with one brushed circle, not quite closed */
     if (here === 'pond') return along(150, q => [3.1 + .12 * Math.sin(q * 5), 4.3 - q * Math.PI * 1.9], .56, 9, q => 1.15 - .75 * q * q);
@@ -196,6 +201,7 @@
   const touches = new Map();
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault(); wake(); sound.start(); closeSongs(); try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (here === 'cave') return touchCave(e);
     const g = view.ground(e.clientX, e.clientY, .1), id = e.pointerId;
     if (P.on && P.size > .5) { const o = view.aim(e.clientX, e.clientY).ray, hit = o.distanceToPoint(new T.Vector3(P.x, P.y + .75, P.z)); if (hit < .95) { P.joy = 1.3; sound.chirp(); touches.set(id, { kind: 'pal', ...g }); return; } }
     let best = { d: shore.depth(g.x, g.z) > 0 ? .55 : .65 }; for (const o of things) { if (o.worn || o.fly) continue; const n = o.d.near(g.x, g.z), d = n.d - (o.treasure || o.flat ? .2 : 0); if (d < best.d) best = { d, i: n.i, o }; }
@@ -212,7 +218,9 @@
     touches.set(id, { kind: 'sand', ...g, ax: g.x, ay: up(g.z), dir: null, speed: 0, line: [[g.x, up(g.z)]] });
   });
   canvas.addEventListener('pointermove', e => {
-    const f = touches.get(e.pointerId); if (!f) return; const g = view.ground(e.clientX, e.clientY, .1); f.x = g.x; f.z = g.z;
+    const f = touches.get(e.pointerId); if (!f) return;
+    if (f.kind === 'cave') { f.gone += Math.hypot(e.clientX - f.px, e.clientY - f.py) / view.h; f.px = e.clientX; f.py = e.clientY; f.moved = true; return; }
+    const g = view.ground(e.clientX, e.clientY, .1); f.x = g.x; f.z = g.z;
     if (f.kind === 'sea') { const now = performance.now(); shore.move(e.pointerId, side(g.x), g.z, (now - f.at) / 1000); f.at = now; }
     else if (f.kind === 'pearl' && (f.moved || Math.hypot(g.x - f.sx, g.z - f.sz) > .2)) { f.moved = true; f.p.m.position.x = clamp(g.x, 1 - SIDE, SIDE - 1); f.p.m.position.z = clamp(g.z, 2 - NEAR, NEAR - 1); }
     else if (f.kind === 'pop') popNear(g.x, g.z, .2);
@@ -221,7 +229,8 @@
   });
   function lift(e) {
     const f = touches.get(e.pointerId); if (!f) return; touches.delete(e.pointerId);
-    if (f.kind === 'sea') { const big = shore.release(e.pointerId); if (big > .2) { sound.splash(big); ripples.poke(f.x, f.z, big * 1.4, .09); for (let i = 0; i < big * 26; i++) addLoose(f.x + (rnd() - .5) * 5, f.z + (rnd() - .8) * 1.4, (rnd() - .5) * 2, -3 * big - rnd() * 3, .08 + rnd() * .16); } }
+    if (f.kind === 'cave') glow.pointerUp(e.pointerId);
+    else if (f.kind === 'sea') { const big = shore.release(e.pointerId); if (big > .2) { sound.splash(big); ripples.poke(f.x, f.z, big * 1.4, .09); for (let i = 0; i < big * 26; i++) addLoose(f.x + (rnd() - .5) * 5, f.z + (rnd() - .8) * 1.4, (rnd() - .5) * 2, -3 * big - rnd() * 3, .08 + rnd() * .16); } }
     else if (f.kind === 'thing') { f.o.d.drop(); if (!offer(f.o) && f.o.open && Math.hypot(f.x - f.sx, f.z - f.sz) < .3) pondlife.touchLily(f.o); }
     else if (f.kind === 'pearl') { const q = f.p.m.position; if (!f.moved && tool === 'pearl') { scene.remove(f.p.m); pearls.splice(pearls.indexOf(f.p), 1); sound.pop(); } else if (shore.depth(q.x, q.z) < 0) { rings.push({ x: q.x, y: up(q.z), inner: f.p.r * .96, r: f.p.r * .9, to: f.p.r + 1.2, glow: 1 }); sound.bell(f.p.r); } }
     else if (f.kind === 'sand') { drag(f, .12); if (!f.dir) ground.ring(f.ax, f.ay, .34, 0, .46); else if (!flower) secrets.drew(f.line);   /* a tap leaves a fingertip dimple */ }
@@ -261,6 +270,21 @@
     return Math.max(gather, shore.whirl.power * .55);
   }
 
+  /* ---------- The glowworm cave ---------- */
+  const feel = (x, y) => cave.pick(x / view.w * 2 - 1, 1 - y / view.h * 2, view.cam), STILL = { push: 0, fall: 0, stir: 0, rake: 0, gather: 0, across: 0, grain: 1, rain: 0 };
+  function touchCave(e) {
+    const h = feel(e.clientX, e.clientY), id = e.pointerId; if (!h) return; glow.pointerDown(id, h.kind === 'water' ? 'water' : 'roof'); touches.set(id, { kind: 'cave', x: h.x, y: h.y, z: h.z, px: e.clientX, py: e.clientY, gone: 0, moved: false });
+    if (h.kind === 'secret') glow.touchSecret(); else if (h.kind === 'stalactite') glow.tapStalactite(h.index); else if (h.kind === 'water') glow.touchWater(h.x, h.z); else glow.touchRoof(h.x, h.y, h.z);
+  }
+  /* A finger drawn along wakes the glowworms or rings the water, with a quiet note now and then. Looked up once a frame, because finding the stone under a finger is slow work. */
+  function caveTick(dt) {
+    for (const f of touches.values()) {
+      if (!f.moved) continue; f.moved = false; const h = feel(f.px, f.py); if (!h || Math.hypot(h.x - f.x, h.y - f.y, h.z - f.z) < .45) continue; f.x = h.x; f.y = h.y; f.z = h.z; const wet = h.kind === 'water', k = clamp(f.px / view.w, 0, 1);
+      if (wet) glow.touchWater(h.x, h.z, true); else if (h.kind === 'roof') glow.touchRoof(h.x, h.y, h.z, true); if (f.gone > .24) { f.gone = 0; if (wet) sound.drop(k); else sound.note(Math.round(k * 6), .03, 2.6); }
+    }
+    glow.step(dt, t); view.light(dt, place.lamps); view.place(t); cave.sync(t, view.scale); sound.update(dt, STILL);
+  }
+
   /* ---------- Buttons ---------- */
   let idle; function wake() { document.body.classList.remove('quiet'); clearTimeout(idle); idle = setTimeout(() => { if ($('#songs').hidden && $('#places').hidden) document.body.classList.add('quiet'); }, 3500); }
   document.addEventListener('pointerdown', wake); document.addEventListener('keydown', wake); const press = (b, v) => b.setAttribute('aria-pressed', v);
@@ -268,18 +292,19 @@
   document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { sound.start(); size = +b.dataset.size; document.querySelectorAll('[data-size]').forEach(x => press(x, x === b)); });
   $('#flower').onclick = e => { sound.start(); flower = !flower; press(e.currentTarget, flower); };
   $('#pal').onclick = e => { sound.start(); P.on = !P.on; press(e.currentTarget, P.on); if (P.on) sound.chirp(); try { localStorage.setItem('tg-pal', P.on ? '1' : '0'); } catch {} };
-  const SKY = ['day', 'dusk', 'night']; function setSky(s) { view.goal = s; document.body.dataset.sky = s; document.querySelectorAll('#sky svg').forEach(v => v.toggleAttribute('hidden', v.dataset.sky !== s)); $('#sky').setAttribute('aria-label', { day: 'Daytime. Change to sunset', dusk: 'Sunset. Change to night', night: 'Night. Change to daytime' }[s]); sound.light(s); }
-  $('#sky').onclick = () => { sound.start(); setSky(SKY[(SKY.indexOf(view.goal) + 1) % 3]); };
+  /* sky: the light somebody chose. The cave is always dark, and the chosen light is waiting outside. */
+  const SKY = ['day', 'dusk', 'night']; let sky = 'day'; function setSky(s) { view.goal = s; document.body.dataset.sky = s; document.querySelectorAll('#sky svg').forEach(v => v.toggleAttribute('hidden', v.dataset.sky !== s)); $('#sky').setAttribute('aria-label', { day: 'Daytime. Change to sunset', dusk: 'Sunset. Change to night', night: 'Night. Change to daytime' }[s]); sound.light(s); }
+  $('#sky').onclick = () => { sound.start(); setSky(sky = SKY[(SKY.indexOf(sky) + 1) % 3]); };
   $('#fx').onclick = e => { sound.start(); sound.effects = !sound.effects; press(e.currentTarget, sound.effects); };
   const LISTS = [['#music', '#songs'], ['#place', '#places']]; function closeSongs() { for (const [b, l] of LISTS) { $(l).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
   for (const [b, l] of LISTS) $(b).onclick = () => { sound.start(); const show = $(l).hidden; closeSongs(); $(l).hidden = !show; $(b).setAttribute('aria-expanded', show); };
-  function drawSongs() { const box = $('#songs'); box.textContent = ''; const row = (m, name, when) => { const b = document.createElement('button'); b.textContent = name; if (when) b.prepend(Object.assign(document.querySelector(`#sky svg[data-sky="${when}"]`).cloneNode(true), { hidden: false })); b.firstChild.removeAttribute?.('hidden'); const on = sound.mode === m; press(b, on); if (sound.current && sound.current.id === m) b.classList.add('playing'); b.onclick = () => sound.choose(m); box.append(b); }; row('auto', 'Follow the light'); sound.SONGS.forEach(s => row(s.id, s.name, s.when));   /* a sun, sunset or moon, for people who can't read yet */ row('off', 'No music'); box.append(Object.assign(document.createElement('p'), { innerHTML: 'Nature recorded by Felix Blume, thomasparis75015, rsillemann, Flavien Gillie, Matthes, Reuben Derrick, thomasmartinnutt, Veljo Runnel and the US National Park Service. Rain and thunder recorded by kvgarlic, valvalion, RHumphries and Matucha, edited (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)' })); }
+  function drawSongs() { const box = $('#songs'); box.textContent = ''; const row = (m, name, when) => { const b = document.createElement('button'); b.textContent = name; if (when) b.prepend(Object.assign(document.querySelector(`#sky svg[data-sky="${when}"]`).cloneNode(true), { hidden: false })); b.firstChild.removeAttribute?.('hidden'); const on = sound.mode === m; press(b, on); if (sound.current && sound.current.id === m) b.classList.add('playing'); b.onclick = () => sound.choose(m); box.append(b); }; row('auto', 'Follow the light'); sound.SONGS.forEach(s => row(s.id, s.name, s.when));   /* a sun, sunset or moon, for people who can't read yet */ row('off', 'No music'); box.append(Object.assign(document.createElement('p'), { innerHTML: 'Nature recorded by Felix Blume, thomasparis75015, rsillemann, Flavien Gillie, Matthes, Reuben Derrick, thomasmartinnutt, Veljo Runnel and the US National Park Service. Rain and thunder recorded by kvgarlic, valvalion, RHumphries and Matucha, and the cave by Vincent Duseigne, edited (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)' })); }
   sound.onChange = drawSongs; document.addEventListener('visibilitychange', () => sound.sleep(document.hidden)); addEventListener('resize', () => { view.size(); layStones(); });
 
   /* ---------- Every frame ---------- */
   let slow = 0, count = 0, late = 0;
   function tick(dt) {
-    t += dt; const gather = fingers(dt); shore.step(dt);
+    t += dt; if (here === 'cave') return caveTick(dt); const gather = fingers(dt); shore.step(dt);
     for (let i = rings.length - 1; i >= 0; i--) { const g = rings[i]; g.r = g.quick ? g.to : Math.min(g.to, g.r + 1.5 * dt); ground.ring(g.x, g.y, g.r, g.inner, .24, g.glow); if (g.r >= g.to) rings.splice(i, 1); }
     for (const p of pearls) { p.grow = Math.min(1, p.grow + dt * 3); const k = p.grow, b = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2, r = p.r * Math.max(.05, b); p.m.scale.setScalar(r); p.m.position.y = p.r * .34 + Math.max(0, shore.depth(p.m.position.x, p.m.position.z)) * 0; }
     if (!shore.full) { ground.step(dt, t, shore); ripples.step(dt); moveFoam(dt); } moveThings(dt); movePal(dt); secrets.step(dt, t); pondlife.step(dt, t); koipond.step(dt, t); if (place.tick) place.tick(t, dt, view.look.uNight.value); view.light(dt, place.lamps); view.place(t); sound.update(dt, { push: shore.push, fall: shore.fall, stir, rake: raking, gather, across: clamp(rakeX / view.room, -1, 1), grain: tool === 'finger' ? 1.45 : [1.2, 1, .8][size], rain: koipond.wet });
@@ -300,14 +325,14 @@
   $('#rain').onclick = () => { sound.start(); koipond.setRain(!koipond.raining); }; $('#storm').onclick = () => { sound.start(); koipond.setStorm(!koipond.storm); }; document.querySelectorAll('[data-rain]').forEach(b => b.onclick = () => koipond.setLevel(+b.dataset.rain));
   function arrive(name) {
     if (P.hat) takeOff(); open(name); stock(name); layStones(); ground.wipe(); while (pearls.length) scene.remove(pearls.pop().m); rings.length = 0; firstPattern(); for (const [x, z, r, n] of STONES[name]) addPearl(x, z, r, n); rings.splice(0).forEach(g => ground.ring(g.x, g.y, g.to, g.inner, .24, 0));
-    Object.assign(P, { x: 6.9, z: -4.2, tx: 6.9, tz: -4.2, face: -.35, wait: 4, joy: 0 }); if (shore.full) Object.assign(P, { x: 3.4, tx: 3.4, z: -2.4, tz: -2.4 }); P.x = P.tx = Math.min(P.x, view.room); secrets.newPlace(); pondlife.visit(name); koipond.visit(name); sound.scene(name); document.body.dataset.at = name; view.light(1, place.lamps, true); document.querySelectorAll('[data-place]').forEach(b => press(b, b.dataset.place === name)); $('#place use').setAttribute('href', '#i-' + name); $('#pal use').setAttribute('href', '#f-' + name);
+    Object.assign(P, { x: 6.9, z: -4.2, tx: 6.9, tz: -4.2, face: -.35, wait: 4, joy: 0 }); if (shore.full) Object.assign(P, { x: 3.4, tx: 3.4, z: -2.4, tz: -2.4 }); P.x = P.tx = Math.min(P.x, view.room); secrets.newPlace(); pondlife.visit(name); koipond.visit(name); if (glow) glow.visit(name); sound.scene(name); setSky(name === 'cave' ? 'night' : sky); document.body.dataset.at = name; view.light(1, place.lamps, true); document.querySelectorAll('[data-place]').forEach(b => press(b, b.dataset.place === name)); $('#place use').setAttribute('href', '#i-' + name); $('#pal use').setAttribute('href', '#f-' + name);
   }
   let going = false;
   function go(name) {
-    closeSongs(); if (going || name === here) return; going = true; $('#veil').classList.add('on'); touches.forEach((f, id) => lift({ pointerId: id }));
+    closeSongs(); if (going || name === here) return; going = true; $('#veil').classList.toggle('dark', name === 'cave' || sky === 'night'); $('#veil').classList.add('on'); touches.forEach((f, id) => lift({ pointerId: id }));
     setTimeout(() => { arrive(name); try { localStorage.setItem('tg-place', name); } catch {} sound.chord(); /* two frames, so the new place is drawn before the curtain lifts */ requestAnimationFrame(() => requestAnimationFrame(() => { $('#veil').classList.remove('on'); going = false; })); }, 480);
   }
   document.querySelectorAll('[data-place]').forEach(b => b.onclick = () => go(b.dataset.place));
   let start = 'palace'; try { start = localStorage.getItem('tg-place') || start; } catch {} if (!PLACES[start]) start = 'palace';
-  arrive(start); setSky('day'); view.light(1, place.lamps, true); drawSongs(); wake(); requestAnimationFrame(frame); TG.game = { view, shore, touches, P, pearls, things, loose, piles, tick, secrets, pondlife, koipond, go, offer, get here() { return here; } };
+  arrive(start); drawSongs(); wake(); requestAnimationFrame(frame); TG.game = { view, shore, touches, P, pearls, things, loose, piles, tick, secrets, pondlife, koipond, go, offer, get here() { return here; }, get glow() { return glow; }, get cave() { return cave; } };
 })();

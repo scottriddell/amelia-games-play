@@ -23,6 +23,8 @@
       this.lamps = [-3.5, 3.5].map(x => { const p = new T.PointLight(0xffb45e, 0, 9 * K, 1.6); p.position.set(x * K, 1.1 * K, -5.5 * K); this.scene.add(p); return p; });
       /* up: how steeply we look down. gloom and flash: storm light. under: draws what lies beneath the koi pond's water, first. */
       this.up = .69; this.gloom = 0; this.flash = 0; this.under = null;
+      /* eye: a place with a camera of its own (the glowworm cave) moves it here instead. Call size() after changing it. */
+      this.eye = null;
       this.look = { uSky: { value: this.now.sky }, uBack: { value: this.now.back }, uGloom: { value: 0 }, uFlash: { value: 0 }, uSandCol: { value: this.now.sand }, uSandDeep: { value: this.now.sandDeep }, uShallow: { value: this.now.shallow }, uDeep: { value: this.now.deep }, uFoam: { value: this.now.foam }, uGlow: { value: this.now.glow }, uSunCol: { value: new T.Color() }, uSunDir: { value: new T.Vector3() }, uAmb: { value: this.now.amb }, uNight: { value: 0 }, uPond: { value: 0 }, uPools: { value: Array.from({ length: 4 }, () => new T.Vector3()) } };
       this.makeFinish(); this.ray = new T.Raycaster(); /* tablets and phones have very fine screens and no fan, so they get slightly softer edges and stay cool */
       this.touch = matchMedia('(pointer: coarse)').matches; this.scale = Math.min(devicePixelRatio || 1, this.touch ? 1.45 : 1.75); if (this.touch) this.sun.shadow.mapSize.set(1536, 1536); this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.size();
@@ -47,14 +49,14 @@
       for (const t of [this.pic, this.g1, this.g2]) t && t.dispose(); const o = { type: T.HalfFloatType };
       this.pic = new T.WebGLRenderTarget(W, H, { ...o, samples: this.touch ? 2 : 4 }); this.g1 = new T.WebGLRenderTarget(W >> 2, H >> 2, { ...o, depthBuffer: false }); this.g2 = this.g1.clone(); this.fu.uPx.value.set(1 / W, 1 / H).multiplyScalar(this.scale);
       /* Step back on tall screens so there is always a good width of beach to play on */
-      const a = w / h; this.cam.aspect = a; const half = Math.tan(T.MathUtils.degToRad(15)); this.far = Math.max(BACK, (a < .6 ? 12 : 16) / (2 * half * a) + 2); this.scene.fog.near = this.far + 6 * K; this.scene.fog.far = this.far + 38 * K; this.cam.updateProjectionMatrix(); this.place(0);
+      const a = w / h; this.cam.aspect = a; this.cam.fov = 30; const half = Math.tan(T.MathUtils.degToRad(15)); this.far = Math.max(BACK, (a < .6 ? 12 : 16) / (2 * half * a) + 2); this.scene.fog.near = this.eye ? 16 : this.far + 6 * K; this.scene.fog.far = this.eye ? 52 : this.far + 38 * K; this.cam.updateProjectionMatrix(); this.place(0);
     }
-    place(t) { const s = this.still ? 0 : 1, d = this.far, up = this.up, k = Math.sqrt(1 - up * up), at = -.7 * K - (d - BACK) * .25; this.cam.position.set(Math.sin(t * .11) * .22 * s, d * up, at + d * k + Math.sin(t * .083) * .12 * s); this.cam.lookAt(0, 0, at); this.cam.updateMatrixWorld(); }
+    place(t) { if (this.eye) return this.eye(t); const s = this.still ? 0 : 1, d = this.far, up = this.up, k = Math.sqrt(1 - up * up), at = -.7 * K - (d - BACK) * .25; this.cam.position.set(Math.sin(t * .11) * .22 * s, d * up, at + d * k + Math.sin(t * .083) * .12 * s); this.cam.lookAt(0, 0, at); this.cam.updateMatrixWorld(); }
     /* Where a finger is touching the ground */
     ground(px, py, y = 0) { this.aim(px, py); const o = this.ray.ray.origin, d = this.ray.ray.direction, k = (y - o.y) / d.y; return { x: o.x + d.x * k, z: o.z + d.z * k }; }
     aim(px, py) { this.ray.setFromCamera(new T.Vector2(px / this.w * 2 - 1, 1 - py / this.h * 2), this.cam); return this.ray; }
-    /* Each place can change any of the colours. Whatever it leaves out stays as it is at the palace. */
-    dress(colors) { this.palette = {}; for (const s in LIGHTS) { this.palette[s] = { ...LIGHTS[s] }; for (const c in colors[s]) this.palette[s][c] = C(colors[s][c]); } }
+    /* Each place can change any of the colours and numbers. Whatever it leaves out stays as it is at the palace. */
+    dress(colors) { this.palette = {}; for (const s in LIGHTS) { this.palette[s] = { ...LIGHTS[s] }; for (const c in colors[s]) this.palette[s][c] = COLORS.includes(c) ? C(colors[s][c]) : colors[s][c]; } }
     /* How far to each side this screen can see */
     get room() { return Math.max(1.5, this.far * .268 * this.cam.aspect - 1.5); }
     light(dt, lamps, jump) {

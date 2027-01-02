@@ -10,16 +10,18 @@
     { id: 'moonlit-lullaby', name: 'Moonlit lullaby', when: 'night' },
     { id: 'singing-bowls', name: 'Singing bowls', when: 'night' },
   ];
-  /* What each place sounds like. sea: how near the waves are. air: how loud each recording is by [day, dusk, night]. calls: a bush warbler sings now and then. */
+  /* What each place sounds like. sea: how near the waves are. air: how loud each recording is by [day, dusk, night]. calls: a bush warbler sings now and then.
+     echo: notes and drops ring on. song: the one to begin with there. */
   const PLACES = {
     palace: { sea: 1, air: {} },
     cove: { sea: 1, air: { bellbirds: [.2, .13, 0], crickets: [0, .03, .08] } },
     garden: { sea: .5, air: { jar: [.2, .18, .15], brook: [.16, .14, .11], crickets: [0, .03, .07] }, calls: true },
     pond: { sea: .3, air: { lake: [.26, .18, 0], frogs: [0, .1, .24], crickets: [0, .03, .06] } },
     koi: { sea: 0, air: {} },
+    cave: { sea: 0, air: { cave: [.24, .24, .24] }, echo: true, song: 'singing-bowls' },
   };
   const TIMES = ['day', 'dusk', 'night'], LOUD = .75, MELT = 7, SKIP = .3, disk = location.protocol === 'file:', files = {}, air = {}, rain = [], clamp = k => Math.max(0, Math.min(1, k));
-  let AC, out, sky, sea, foam, sand, hum, waves, calls, thunders, asked = false, wet = false, place = PLACES.palace, callWait = 6, effects = true, decks = [], live = 0, mode = 'auto', when = 'day', current = null, onChange = () => {};
+  let AC, out, echo, sky, sea, foam, sand, hum, waves, calls, thunders, asked = false, wet = false, place = PLACES.palace, callWait = 6, effects = true, decks = [], live = 0, mode = 'auto', when = 'day', current = null, onChange = () => {};
 
   function start() {
     /* After the iPad has been locked, only a touch may start the music again */
@@ -70,14 +72,19 @@
 
   /* ---------- Songs ---------- */
   const load = (d, s) => { d.song = s; d.el.src = `music/${s.id}.mp3`; d.el.play().catch(() => {}); };
-  const pool = () => SONGS.filter(s => s.when === when), pick = () => mode === 'auto' ? pool()[0] : SONGS.find(s => s.id === mode) || SONGS[0];
+  const pool = () => SONGS.filter(s => s.when === when), pick = () => mode === 'auto' ? pool().find(s => s.id === place.song) || pool()[0] : SONGS.find(s => s.id === mode) || SONGS[0];
   const next = s => { if (mode !== 'auto') return s; const p = pool(), i = p.indexOf(s); return p[(i + 1) % p.length]; };
   function meltTo(song) { const a = decks[live], b = decks[1 - live]; if (!b) return; a.goal = 0; live = 1 - live; if (b.song === song && b.el.src) { b.el.currentTime = 0; b.el.play().catch(() => {}); } else load(b, song); b.goal = LOUD; current = song; onChange(); }
   function choose(m) { mode = m; if (!AC) { start(); return onChange(); } if (m === 'off') { decks.forEach(d => d.goal = 0); current = null; return onChange(); } const s = pick(); if (s !== current) meltTo(s); onChange(); }
   function light(w) { when = w; if (AC && mode === 'auto' && current && current.when !== w) meltTo(pick()); }
 
+  /* The cave's echo: a long tail of fading noise that grows softer and duller, the way stone does it */
+  function hall() {
+    if (echo) return echo; const n = Math.round(AC.sampleRate * 3), b = AC.createBuffer(2, n, AC.sampleRate), wet = AC.createGain(); echo = AC.createConvolver(); wet.gain.value = .8;
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const k = 1 - i / n; low += (Math.random() * 2 - 1 - low) * (.04 + .4 * k * k); d[i] = low * k ** 4; } } echo.buffer = b; echo.connect(wet).connect(out); return echo;
+  }
   function tone(f, v, secs, parts = [[1, 1, 1], [2.76, .2, .4], [5.4, .06, .16]], to) {
-    if (!AC || !effects) return; const t = AC.currentTime; for (const [m, a, d] of parts) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f * m, t); if (to) o.frequency.exponentialRampToValueAtTime(to * m, t + secs * d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + secs * d); o.connect(g).connect(out); o.start(t); o.stop(t + secs * d + .02); } }
+    if (!AC || !effects) return; const t = AC.currentTime; for (const [m, a, d] of parts) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f * m, t); if (to) o.frequency.exponentialRampToValueAtTime(to * m, t + secs * d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + secs * d); o.connect(g).connect(out); if (place.echo) g.connect(hall()); o.start(t); o.stop(t + secs * d + .02); } }
   const SCALE = [392, 440, 523.25, 587.33, 659.25, 783.99];
   const api = {
     SONGS, PLACES, start, choose, light, scene, get mode() { return mode; }, get current() { return current; }, get effects() { return effects; }, set effects(v) { effects = v; }, set onChange(f) { onChange = f; },
