@@ -236,6 +236,11 @@ h1 {
   --accent-tint: #FBEFE6;
   --accent-edge: #E6BDBF;
 }
+.card-tide {
+  --accent: #6A5A9E;
+  --accent-tint: #EFEBFA;
+  --accent-edge: #CBC1E6;
+}
 .card-hatchery {
   --accent: var(--hatchery);
   --accent-tint: #ECF4FA;
@@ -343,7 +348,7 @@ h1 {
     align-items: stretch;
   }
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
   }
   .card-title {
@@ -358,7 +363,7 @@ h1 {
 }
 @media (min-width: 1000px) {
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 20px;
   }
   .card-new {
@@ -416,13 +421,13 @@ h1 {
 
     <button id="moreGamesBtn" class="folder-btn" type="button" aria-expanded="false" aria-controls="moreGamesView">
       <span class="folder-thumbs" aria-hidden="true">
+        <img src="assets/hub-tide.jpg" alt="" width="92" height="72">
         <img src="assets/hub-popup.jpg" alt="" width="92" height="72">
         <img src="assets/hub-bakery.jpg" alt="" width="92" height="72">
-        <img src="assets/hub-christmas.jpg" alt="" width="92" height="72">
         <img src="assets/hub-hatchery.jpg" alt="" width="92" height="72">
       </span>
       <span class="folder-title">More games</span>
-      <span class="folder-count">8 games</span>
+      <span class="folder-count">9 games</span>
     </button>
   </section>
 
@@ -435,6 +440,15 @@ h1 {
       <h2 class="folder-heading">More games</h2>
     </div>
     <nav class="grid" aria-label="More games">
+      <a class="card card-tide" href="tide-garden/index.html">
+        <div class="card-banner">
+          <img src="assets/hub-tide.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">Tide Garden</h2>
+        </div>
+      </a>
+
       <a class="card card-popup" href="pop-up-book/index.html">
         <div class="card-banner">
           <img src="assets/hub-popup.jpg" alt="" width="800" height="600" decoding="async" onerror="this.hidden=true">
